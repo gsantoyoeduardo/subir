@@ -1,7 +1,7 @@
 ﻿/**
  * Hook personalizado useSubmit.
- * Encapsula la l\u00f3gica de env\u00edo de formularios con manejo de estado
- * de carga, errores y notificaciones toast de \u00e9xito/error.
+ * Encapsula la lógica de envío de formularios con manejo de estado
+ * de carga, errores y notificaciones toast de éxito/error.
  */
 import { useState, useCallback } from 'react'
 import { useToastStore } from '../store/toastStore'
@@ -20,7 +20,7 @@ export function useSubmit<T extends (...args: any[]) => Promise<any>>(
   const [error, setError] = useState<string | null>(null)
   const addToast = useToastStore((state) => state.addToast)
 
-  // Funci\u00f3n de env\u00edo que ejecuta fn, maneja errores y muestra notificaciones
+  // Función de envío que ejecuta fn, maneja errores y muestra notificaciones
   const submit = useCallback(
     async (...args: Parameters<T>) => {
       setIsSubmitting(true)

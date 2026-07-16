@@ -1,6 +1,6 @@
 ﻿/**
- * P\u00e1gina de administraci\u00f3n de Nodos y Conexiones del layout.
- * Gestiona el CRUD de nodos (puntos en el mapa del almac\u00e9n) y
+ * Página de administración de Nodos y Conexiones del layout.
+ * Gestiona el CRUD de nodos (puntos en el mapa del almacén) y
  * de conexiones (aristas entre nodos) con validaciones cruzadas.
  */
 import { useState, useEffect } from 'react'
@@ -20,21 +20,21 @@ export default function NodosPage() {
   const [conexiones, setConexiones] = useState<Conexion[]>([])
   const [almacenes, setAlmacenes] = useState<Almacen[]>([])
   const [loading, setLoading] = useState(true)
-  // Control de modales: nodo y conexi\u00f3n
+  // Control de modales: nodo y conexión
   const [modalOpen, setModalOpen] = useState(false)
   const [conexModalOpen, setConexModalOpen] = useState(false)
   const [editing, setEditing] = useState<Nodo | null>(null)
-  // Filtro por almac\u00e9n
+  // Filtro por almacén
   const [filterAlmacen, setFilterAlmacen] = useState('')
   const addToast = useToastStore((state) => state.addToast)
-  // Errores de validaci\u00f3n por campo
+  // Errores de validación por campo
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   // Datos del formulario de nodo
   const [form, setForm] = useState({
     idalmacen: '', nombre: '', tipo: 'interseccion' as string,
     coordenada_x: 0, coordenada_y: 0, idubicacion: '',
   })
-  // Datos del formulario de conexi\u00f3n
+  // Datos del formulario de conexión
   const [conexForm, setConexForm] = useState({
     idnodoorigen: '', idnododestino: '', distancia: 0, tipo: 'pasillo' as string, bidireccional: true,
   })
@@ -53,13 +53,13 @@ export default function NodosPage() {
         conexionService.list(),
         almacenService.list(),
       ])
-      setNodos(nRes.data.results)
-      setConexiones(cRes.data.results)
-      setAlmacenes(aRes.data.results)
+      setNodos(nRes.data.results ?? [])
+      setConexiones(cRes.data.results ?? [])
+      setAlmacenes(aRes.data.results ?? [])
     } catch { addToast('error', 'Error al cargar datos') } finally { setLoading(false) }
   }
 
-  // Recarga datos cuando cambia el filtro de almac\u00e9n
+  // Recarga datos cuando cambia el filtro de almacén
   useEffect(() => { fetchData() }, [filterAlmacen])
 
   // Valida campos obligatorios del formulario de nodo
@@ -71,7 +71,7 @@ export default function NodosPage() {
     return Object.keys(e).length === 0
   }
 
-  // Crea o actualiza el nodo, convirtiendo coordenadas a n\u00famero
+  // Crea o actualiza el nodo, convirtiendo coordenadas a número
   const saveNodoFn = async () => {
     const data = {
       ...form,
@@ -90,7 +90,7 @@ export default function NodosPage() {
 
   const handleSubmitNodo = (e: React.FormEvent) => { e.preventDefault(); if (validateNodo()) handleSaveNodo() }
 
-  // Valida la conexi\u00f3n: origen, destino, distancia positiva y nodos distintos
+  // Valida la conexión: origen, destino, distancia positiva y nodos distintos
   const validateConex = (): boolean => {
     const e: Record<string, string> = {}
     const v1 = validateRequired(conexForm.idnodoorigen, 'Nodo Origen'); if (v1) e.idnodoorigen = v1
@@ -101,7 +101,7 @@ export default function NodosPage() {
     return Object.keys(e).length === 0
   }
 
-  // Crea la conexi\u00f3n con la distancia convertida a n\u00famero
+  // Crea la conexión con la distancia convertida a número
   const saveConexFn = async () => {
     const data = { ...conexForm, distancia: Number(conexForm.distancia) }
     await conexionService.create(data)
@@ -114,32 +114,32 @@ export default function NodosPage() {
 
   const handleSubmitConex = (e: React.FormEvent) => { e.preventDefault(); if (validateConex()) handleSaveConex() }
 
-  // Confirmaci\u00f3n de eliminaci\u00f3n de nodo
+  // Confirmación de eliminación de nodo
   const { submit: handleDeleteNodoConfirm, isSubmitting: deletingNodo } = useSubmit(
     () => nodoService.remove(confirmDeleteNodo!.idnodo),
     { successMessage: 'Nodo eliminado', onSuccess: () => { setConfirmDeleteNodo(null); fetchData() } }
   )
 
-  // Confirmaci\u00f3n de activaci\u00f3n/desactivaci\u00f3n de nodo
+  // Confirmación de activación/desactivación de nodo
   const { submit: handleToggleNodoConfirm, isSubmitting: togglingNodo } = useSubmit(
     () => nodoService.toggleEstado(confirmToggleNodo!.idnodo),
     { successMessage: 'Estado actualizado', onSuccess: () => { setConfirmToggleNodo(null); fetchData() } }
   )
 
-  // Confirmaci\u00f3n de eliminaci\u00f3n de conexi\u00f3n
+  // Confirmación de eliminación de conexión
   const { submit: handleDeleteConexConfirm, isSubmitting: deletingConex } = useSubmit(
     () => conexionService.remove(confirmDeleteConex!.idconexion),
     { successMessage: 'Conexión eliminada', onSuccess: () => { setConfirmDeleteConex(null); fetchData() } }
   )
 
-  // Confirmaci\u00f3n de activaci\u00f3n/desactivaci\u00f3n de conexi\u00f3n
+  // Confirmación de activación/desactivación de conexión
   const { submit: handleToggleConexConfirm, isSubmitting: togglingConex } = useSubmit(
     () => conexionService.toggleEstado(confirmToggleConex!.idconexion),
     { successMessage: 'Estado actualizado', onSuccess: () => { setConfirmToggleConex(null); fetchData() } }
   )
 
   // Genera clases CSS para inputs con error (sin bordes redondeados para compatibilidad)
-  const ic = (key: string) => w-full px-3 py-2 border rounded-lg 
+  const ic = (key: string) => `w-full px-3 py-2 border rounded-lg ${fieldErrors[key] ? 'border-red-500' : 'border-gray-300'}`
 
   // Columnas de la tabla de nodos
   const nodoColumns = [
@@ -151,7 +151,7 @@ export default function NodosPage() {
     {
       key: 'estado', header: 'Estado',
       render: (item: Nodo) => (
-        <span className={px-2 py-1 text-xs rounded-full }>
+        <span className="px-2 py-1 text-xs rounded-full bg-gray-100">
           {item.estado ? 'Activo' : 'Inactivo'}
         </span>
       ),
@@ -163,12 +163,12 @@ export default function NodosPage() {
     {
       key: 'origen',
       header: 'Origen',
-      render: (item: Conexion) => item.origen_nombre || item.idnodoorigen.substring(0, 8),
+      render: (item: Conexion) => item.origen_nombre || item.idnodoorigen?.substring(0, 8) || '---',
     },
     {
       key: 'destino',
       header: 'Destino',
-      render: (item: Conexion) => item.destino_nombre || item.idnododestino.substring(0, 8),
+      render: (item: Conexion) => item.destino_nombre || item.idnododestino?.substring(0, 8) || '---',
     },
     { key: 'distancia', header: 'Distancia (m)' },
     { key: 'tipo', header: 'Tipo' },
@@ -180,7 +180,7 @@ export default function NodosPage() {
     {
       key: 'estado', header: 'Estado',
       render: (item: Conexion) => (
-        <span className={px-2 py-1 text-xs rounded-full }>
+        <span className="px-2 py-1 text-xs rounded-full bg-gray-100">
           {item.estado ? 'Activo' : 'Inactivo'}
         </span>
       ),
@@ -189,13 +189,13 @@ export default function NodosPage() {
 
   return (
     <div>
-      {/* Encabezado de nodos con filtro por almac\u00e9n y bot\u00f3n de nuevo nodo */}
+      {/* Encabezado de nodos con filtro por almacén y botón de nuevo nodo */}
       <div className="flex justify-between items-center mb-4">
         <div className="flex items-center gap-4">
           <h1 className="text-2xl font-bold text-gray-800">Nodos</h1>
           <select value={filterAlmacen} onChange={(e) => setFilterAlmacen(e.target.value)} className="px-3 py-1 border rounded-lg text-sm">
             <option value="">Todos los almacenes</option>
-            {almacenes.map((a) => <option key={a.idalmacen} value={a.idalmacen}>{a.nombre}</option>)}
+            {(almacenes ?? []).map((a) => <option key={a.idalmacen} value={a.idalmacen}>{a.nombre}</option>)}
           </select>
         </div>
         <button
@@ -220,7 +220,7 @@ export default function NodosPage() {
           )} />
       </div>
 
-      {/* Encabezado de conexiones con bot\u00f3n de nueva conexi\u00f3n */}
+      {/* Encabezado de conexiones con botón de nueva conexión */}
       <div className="flex justify-between items-center mb-4">
         <h2 className="text-2xl font-bold text-gray-800">Conexiones</h2>
         <button
@@ -243,34 +243,31 @@ export default function NodosPage() {
           )} />
       </div>
 
-      {/* Modal de creaci\u00f3n/edici\u00f3n de nodo */}
+      {/* Modal de creación/edición de nodo */}
       <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar Nodo' : 'Nuevo Nodo'} size="lg">
         <form onSubmit={handleSubmitNodo} className="space-y-4">
-          {/* Selector de almac\u00e9n (obligatorio) */}
-          <div><label className="block text-sm font-medium mb-1">Almacén *</label>
+          <div><label className="block text-sm font-medium mb-1">Almacén</label>
             <select value={form.idalmacen} onChange={(e) => { setForm({ ...form, idalmacen: e.target.value }); setFieldErrors((p) => ({ ...p, idalmacen: '' })) }} className={ic('idalmacen')} required>
               <option value="">Seleccionar</option>
-              {almacenes.map((a) => <option key={a.idalmacen} value={a.idalmacen}>{a.nombre}</option>)}
+              {(almacenes ?? []).map((a) => <option key={a.idalmacen} value={a.idalmacen}>{a.nombre}</option>)}
             </select>
             {fieldErrors.idalmacen && <p className="text-red-500 text-xs mt-1">{fieldErrors.idalmacen}</p>}
           </div>
-          {/* Campos de nombre y tipo de nodo */}
           <div className="grid grid-cols-2 gap-4">
-            <div><label className="block text-sm font-medium mb-1">Nombre *</label><input type="text" value={form.nombre} onChange={(e) => { setForm({ ...form, nombre: e.target.value }); setFieldErrors((p) => ({ ...p, nombre: '' })) }} className={ic('nombre')} required />
+            <div><label className="block text-sm font-medium mb-1">Nombre</label><input type="text" value={form.nombre} onChange={(e) => { setForm({ ...form, nombre: e.target.value }); setFieldErrors((p) => ({ ...p, nombre: '' })) }} className={ic('nombre')} required />
               {fieldErrors.nombre && <p className="text-red-500 text-xs mt-1">{fieldErrors.nombre}</p>}
             </div>
-            <div><label className="block text-sm font-medium mb-1">Tipo *</label>
-              <select value={form.tipo} onChange={(e) => setForm({ ...form, tipo: e.target.value })} className="w-full px-3 py-2 border rounded-lg" required>
+            <div><label className="block text-sm font-medium mb-1">Tipo</label>
+              <select value={form.tipo} onChange={(e) => setForm({ ...form, tipo: e.target.value })} className={ic('tipo')} required>
                 {['entrada','salida','esquina','interseccion','punto_recogida'].map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
           </div>
-          {/* Coordenadas X e Y del nodo */}
           <div className="grid grid-cols-2 gap-4">
-            <div><label className="block text-sm font-medium mb-1">Coordenada X *</label><input type="number" value={form.coordenada_x} onChange={(e) => setForm({ ...form, coordenada_x: Number(e.target.value) })} className="w-full px-3 py-2 border rounded-lg" required /></div>
-            <div><label className="block text-sm font-medium mb-1">Coordenada Y *</label><input type="number" value={form.coordenada_y} onChange={(e) => setForm({ ...form, coordenada_y: Number(e.target.value) })} className="w-full px-3 py-2 border rounded-lg" required /></div>
+            <div><label className="block text-sm font-medium mb-1">Coordenada X</label><input type="number" value={form.coordenada_x} onChange={(e) => setForm({ ...form, coordenada_x: Number(e.target.value) })} className={ic('coordenada_x')} required /></div>
+            <div><label className="block text-sm font-medium mb-1">Coordenada Y</label><input type="number" value={form.coordenada_y} onChange={(e) => setForm({ ...form, coordenada_y: Number(e.target.value) })} className={ic('coordenada_y')} required /></div>
           </div>
-          {/* Botones de acci\u00f3n del formulario de nodo */}
+          {/* Botones de acción del formulario de nodo */}
           <div className="flex justify-end gap-3 pt-4">
             <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 border rounded-lg">Cancelar</button>
             <button type="submit" disabled={savingNodo} className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center gap-2">
@@ -281,42 +278,39 @@ export default function NodosPage() {
         </form>
       </Modal>
 
-      {/* Modal de creaci\u00f3n de conexi\u00f3n */}
+      {/* Modal de creación de conexión */}
       <Modal isOpen={conexModalOpen} onClose={() => setConexModalOpen(false)} title="Nueva Conexión">
         <form onSubmit={handleSubmitConex} className="space-y-4">
-          {/* Selector de nodo origen (obligatorio) */}
-          <div><label className="block text-sm font-medium mb-1">Nodo Origen *</label>
+          <div><label className="block text-sm font-medium mb-1">Nodo Origen</label>
             <select value={conexForm.idnodoorigen} onChange={(e) => { setConexForm({ ...conexForm, idnodoorigen: e.target.value }); setFieldErrors((p) => ({ ...p, idnodoorigen: '' })) }} className={ic('idnodoorigen')} required>
               <option value="">Seleccionar</option>
-              {nodos.map((n) => <option key={n.idnodo} value={n.idnodo}>{n.nombre}</option>)}
+              {(nodos ?? []).map((n) => <option key={n.idnodo} value={n.idnodo}>{n.nombre}</option>)}
             </select>
             {fieldErrors.idnodoorigen && <p className="text-red-500 text-xs mt-1">{fieldErrors.idnodoorigen}</p>}
           </div>
-          {/* Selector de nodo destino (obligatorio, debe ser distinto al origen) */}
-          <div><label className="block text-sm font-medium mb-1">Nodo Destino *</label>
+          <div><label className="block text-sm font-medium mb-1">Nodo Destino</label>
             <select value={conexForm.idnododestino} onChange={(e) => { setConexForm({ ...conexForm, idnododestino: e.target.value }); setFieldErrors((p) => ({ ...p, idnododestino: '' })) }} className={ic('idnododestino')} required>
               <option value="">Seleccionar</option>
-              {nodos.map((n) => <option key={n.idnodo} value={n.idnodo}>{n.nombre}</option>)}
+              {(nodos ?? []).map((n) => <option key={n.idnodo} value={n.idnodo}>{n.nombre}</option>)}
             </select>
             {fieldErrors.idnododestino && <p className="text-red-500 text-xs mt-1">{fieldErrors.idnododestino}</p>}
           </div>
-          {/* Distancia y tipo de conexi\u00f3n */}
           <div className="grid grid-cols-2 gap-4">
-            <div><label className="block text-sm font-medium mb-1">Distancia (m) *</label><input type="number" step="0.01" value={conexForm.distancia} onChange={(e) => { setConexForm({ ...conexForm, distancia: Number(e.target.value) }); setFieldErrors((p) => ({ ...p, distancia: '' })) }} className={ic('distancia')} required />
+            <div><label className="block text-sm font-medium mb-1">Distancia (m)</label><input type="number" step="0.01" value={conexForm.distancia} onChange={(e) => { setConexForm({ ...conexForm, distancia: Number(e.target.value) }); setFieldErrors((p) => ({ ...p, distancia: '' })) }} className={ic('distancia')} required />
               {fieldErrors.distancia && <p className="text-red-500 text-xs mt-1">{fieldErrors.distancia}</p>}
             </div>
             <div><label className="block text-sm font-medium mb-1">Tipo</label>
-              <select value={conexForm.tipo} onChange={(e) => setConexForm({ ...conexForm, tipo: e.target.value })} className="w-full px-3 py-2 border rounded-lg">
+              <select value={conexForm.tipo} onChange={(e) => setConexForm({ ...conexForm, tipo: e.target.value })} className={ic('tipo')}>
                 {['pasillo','cruce','acceso'].map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
           </div>
-          {/* Checkbox de conexi\u00f3n bidireccional */}
+          {/* Checkbox de conexión bidireccional */}
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={conexForm.bidireccional} onChange={(e) => setConexForm({ ...conexForm, bidireccional: e.target.checked })} />
             Bidireccional
           </label>
-          {/* Botones de acci\u00f3n del formulario de conexi\u00f3n */}
+          {/* Botones de acción del formulario de conexión */}
           <div className="flex justify-end gap-3 pt-4">
             <button type="button" onClick={() => setConexModalOpen(false)} className="px-4 py-2 border rounded-lg">Cancelar</button>
             <button type="submit" disabled={savingConex} className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 flex items-center gap-2">
@@ -327,11 +321,11 @@ export default function NodosPage() {
         </form>
       </Modal>
 
-      {/* Di\u00e1logos de confirmaci\u00f3n para nodos y conexiones */}
-      <ConfirmDialog isOpen={!!confirmDeleteNodo} onClose={() => setConfirmDeleteNodo(null)} onConfirm={() => handleDeleteNodoConfirm()} title="Eliminar Nodo" message={¿Está seguro de eliminar ""?} confirmLabel="Eliminar" confirmVariant="danger" isLoading={deletingNodo} />
-      <ConfirmDialog isOpen={!!confirmToggleNodo} onClose={() => setConfirmToggleNodo(null)} onConfirm={() => handleToggleNodoConfirm()} title={confirmToggleNodo?.estado ? 'Desactivar Nodo' : 'Activar Nodo'} message={¿Está seguro de  ""?} confirmLabel={confirmToggleNodo?.estado ? 'Desactivar' : 'Activar'} confirmVariant="primary" isLoading={togglingNodo} />
+      {/* Diálogos de confirmación para nodos y conexiones */}
+      <ConfirmDialog isOpen={!!confirmDeleteNodo} onClose={() => setConfirmDeleteNodo(null)} onConfirm={() => handleDeleteNodoConfirm()} title="Eliminar Nodo" message={`¿Está seguro de eliminar "${confirmDeleteNodo?.nombre}"?`} confirmLabel="Eliminar" confirmVariant="danger" isLoading={deletingNodo} />
+      <ConfirmDialog isOpen={!!confirmToggleNodo} onClose={() => setConfirmToggleNodo(null)} onConfirm={() => handleToggleNodoConfirm()} title={confirmToggleNodo?.estado ? 'Desactivar Nodo' : 'Activar Nodo'} message={`¿Está seguro de ${confirmToggleNodo?.estado ? 'desactivar' : 'activar'} "${confirmToggleNodo?.nombre}"?`} confirmLabel={confirmToggleNodo?.estado ? 'Desactivar' : 'Activar'} confirmVariant="primary" isLoading={togglingNodo} />
       <ConfirmDialog isOpen={!!confirmDeleteConex} onClose={() => setConfirmDeleteConex(null)} onConfirm={() => handleDeleteConexConfirm()} title="Eliminar Conexión" message="¿Está seguro de eliminar la conexión?" confirmLabel="Eliminar" confirmVariant="danger" isLoading={deletingConex} />
-      <ConfirmDialog isOpen={!!confirmToggleConex} onClose={() => setConfirmToggleConex(null)} onConfirm={() => handleToggleConexConfirm()} title={confirmToggleConex?.estado ? 'Desactivar Conexión' : 'Activar Conexión'} message={¿Está seguro de  la conexión?} confirmLabel={confirmToggleConex?.estado ? 'Desactivar' : 'Activar'} confirmVariant="primary" isLoading={togglingConex} />
+      <ConfirmDialog isOpen={!!confirmToggleConex} onClose={() => setConfirmToggleConex(null)} onConfirm={() => handleToggleConexConfirm()} title={confirmToggleConex?.estado ? 'Desactivar Conexión' : 'Activar Conexión'} message={`¿Está seguro de ${confirmToggleConex?.estado ? 'desactivar' : 'activar'} la conexión?`} confirmLabel={confirmToggleConex?.estado ? 'Desactivar' : 'Activar'} confirmVariant="primary" isLoading={togglingConex} />
     </div>
   )
 }

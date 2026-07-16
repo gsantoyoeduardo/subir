@@ -54,9 +54,9 @@ class Sucursal(AuditableBaseModel):
         unique_together: Garantiza que el código sea único dentro de una misma empresa.
     """
     idsucursal = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    idempresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, db_column='idempresa')
+    idempresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, db_column='idempresa', null=True, blank=True)
     nombre = models.CharField(max_length=100)
-    codigo = models.CharField(max_length=20)
+    codigo = models.CharField(max_length=20, blank=True, default='')
     direccion = models.TextField(null=True, blank=True)
     telefono = models.CharField(max_length=20, null=True, blank=True)
     fechacreacion = models.DateTimeField(auto_now_add=True)
@@ -88,7 +88,7 @@ class Almacen(AuditableBaseModel):
     idalmacen = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     idsucursal = models.ForeignKey(Sucursal, on_delete=models.CASCADE, db_column='idsucursal')
     nombre = models.CharField(max_length=100)
-    codigo = models.CharField(max_length=20)
+    codigo = models.CharField(max_length=20, blank=True, default='')
     descripcion = models.TextField(null=True, blank=True)
     ancho = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     alto = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)

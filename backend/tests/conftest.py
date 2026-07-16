@@ -26,36 +26,20 @@ def empresa():
 
 
 @pytest.fixture
-def admin_sistema(db):
+def admin_user(db, empresa):
     user, _ = Usuario.objects.get_or_create(
         usuario='admin',
         defaults={
             'correo': 'admin@sipro.com',
             'nombres': 'Admin',
             'apellidos': 'Sistema',
-            'tipo_usuario': 'admin_sistema',
+            'idempresa': empresa,
+            'tipo_usuario': 'admin_empresa',
             'is_staff': True,
             'is_superuser': True,
         },
     )
     user.set_password('admin1234')
-    user.save(update_fields=['password'])
-    return user
-
-
-@pytest.fixture
-def admin_empresa(db, empresa):
-    user, _ = Usuario.objects.get_or_create(
-        usuario='admin_emp',
-        defaults={
-            'correo': 'admin_emp@test.pe',
-            'nombres': 'Admin',
-            'apellidos': 'Empresa',
-            'idempresa': empresa,
-            'tipo_usuario': 'admin_empresa',
-        },
-    )
-    user.set_password('test1234')
     user.save(update_fields=['password'])
     return user
 
@@ -78,24 +62,10 @@ def operador(db, empresa):
 
 
 @pytest.fixture
-def portal_auth_headers(api_client, admin_sistema):
-    response = api_client.post('/portal/auth/', {
+def auth_headers(api_client, admin_user):
+    response = api_client.post('/auth/login/', {
         'usuario': 'admin',
         'password': 'admin1234',
     }, format='json')
     token = response.data['access']
     return {'HTTP_AUTHORIZATION': f'Bearer {token}'}
-
-
-@pytest.fixture
-def tenant_auth_headers(api_client, admin_empresa, empresa):
-    response = api_client.post('/tenant/auth/', {
-        'ruc': '20123456789',
-        'usuario': 'admin_emp',
-        'password': 'test1234',
-    }, format='json')
-    token = response.data['access']
-    return {
-        'HTTP_AUTHORIZATION': f'Bearer {token}',
-        'HTTP_X_TENANT_ID': str(empresa.idempresa),
-    }

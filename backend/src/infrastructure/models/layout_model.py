@@ -1,9 +1,8 @@
 """
 Modelos del módulo de Layout.
 
-Define la jerarquía física del almacén: Zona -> Pasillo -> Estante -> Nivel -> Ubicación.
-También incluye los modelos Nodo y Conexión para la representación de rutas y navegación
-dentro del almacén.
+Jerarquía: Zona (con autoreferencia) → Estante → Nivel → Ubicación.
+Incluye Nodo y Conexión para rutas de navegación.
 """
 
 import uuid
@@ -12,30 +11,30 @@ from src.infrastructure.models.base_model import AuditableBaseModel
 
 
 class Zona(AuditableBaseModel):
-    """Representa una zona funcional dentro de un almacén.
-
-    Relación FK:
-        idalmacen -> Almacen: Cada zona pertenece a un único almacén.
-
-    Campos más importantes:
-        nombre: Nombre descriptivo de la zona (ej. "Zona A").
-        codigo: Código interno único por almacén.
-        tipo: Tipo de zona (recepción, almacenamiento, despacho, picking, devoluciones).
-        x, y, ancho, alto: Posición y dimensiones para la representación visual.
-        color: Color hexadecimal para la interfaz gráfica.
+    """Representa cualquier área física dentro del layout.
+    
+    Con autoreferencia (idpadre) para jerarquía: sucursal → almacén → área → sub-área.
+    Los tipos definen la semántica de cada zona.
     """
     TIPO_CHOICES = [
+        ('sucursal', 'Sucursal'),
+        ('almacen', 'Almacén'),
         ('recepcion', 'Recepción'),
         ('almacenamiento', 'Almacenamiento'),
         ('despacho', 'Despacho'),
         ('picking', 'Picking'),
         ('devoluciones', 'Devoluciones'),
+        ('camino', 'Camino / Pasillo'),
+        ('estante_area', 'Área de Estantes'),
     ]
+    
     idzona = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    idalmacen = models.ForeignKey('empresa.Almacen', on_delete=models.CASCADE, db_column='idalmacen')
-    nombre = models.CharField(max_length=100)
-    codigo = models.CharField(max_length=20)
+    idpadre = models.ForeignKey('self', on_delete=models.CASCADE, null=True, blank=True, db_column='idpadre')
+    idsucursal = models.ForeignKey('empresa.Sucursal', on_delete=models.CASCADE, null=True, blank=True, db_column='idsucursal')
+    idalmacen = models.ForeignKey('empresa.Almacen', on_delete=models.CASCADE, null=True, blank=True, db_column='idalmacen')
     tipo = models.CharField(max_length=20, choices=TIPO_CHOICES)
+    nombre = models.CharField(max_length=100)
+    codigo = models.CharField(max_length=20, blank=True, default='')
     x = models.IntegerField(default=0)
     y = models.IntegerField(default=0)
     ancho = models.IntegerField(default=100)
@@ -43,66 +42,25 @@ class Zona(AuditableBaseModel):
     color = models.CharField(max_length=7, null=True, blank=True)
 
     class Meta:
-        app_label = 'layout'  # Etiqueta de la aplicación Django
-        db_table = 'zona'  # Nombre físico de la tabla en la base de datos
+        app_label = 'layout'
+        db_table = 'zona'
         verbose_name = 'Zona'
         verbose_name_plural = 'Zonas'
-        unique_together = ('idalmacen', 'codigo')  # El código de zona es único por almacén
 
     def __str__(self):
-        return f"{self.nombre} ({self.codigo})"
-
-
-class Pasillo(AuditableBaseModel):
-    """Representa un pasillo dentro de una zona del almacén.
-
-    Relación FK:
-        idzona -> Zona: Cada pasillo pertenece a una zona específica.
-
-    Campos más importantes:
-        nombre: Nombre descriptivo del pasillo.
-        codigo: Código interno único por zona.
-        orientacion: Dirección del pasillo (horizontal o vertical).
-        x, y, ancho, largo: Posición y dimensiones para representación visual.
-    """
-    idpasillo = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    idzona = models.ForeignKey(Zona, on_delete=models.CASCADE, db_column='idzona')
-    nombre = models.CharField(max_length=100)
-    codigo = models.CharField(max_length=20)
-    x = models.IntegerField(default=0)
-    y = models.IntegerField(default=0)
-    ancho = models.IntegerField(default=40)
-    largo = models.IntegerField(default=60)
-    orientacion = models.CharField(max_length=10, choices=[('horizontal', 'Horizontal'), ('vertical', 'Vertical')], default='horizontal')
-
-    class Meta:
-        app_label = 'layout'
-        db_table = 'pasillo'  # Nombre físico de la tabla en la base de datos
-        verbose_name = 'Pasillo'
-        verbose_name_plural = 'Pasillos'
-        unique_together = ('idzona', 'codigo')  # El código de pasillo es único por zona
-
-    def __str__(self):
-        return f"{self.codigo} — {self.nombre}"
+        return f"{self.nombre} ({self.codigo}) [{self.tipo}]"
 
 
 class Estante(AuditableBaseModel):
-    """Representa un estante o rack ubicado en un pasillo.
-
-    Relación FK:
-        idpasillo -> Pasillo: Cada estante pertenece a un pasillo.
-
-    Campos más importantes:
-        nombre: Nombre descriptivo del estante.
-        codigo: Código interno único por pasillo.
-        lado: Lado del pasillo donde se ubica (izquierda o derecha).
-        cantidadniveles: Número de niveles que tiene el estante.
-        ancho, alto, profundidad: Dimensiones físicas del estante.
+    """Representa un estante o rack físico.
+    
+    Ahora pertenece a una Zona (en lugar de Pasillo).
+    Tiene niveles que contienen ubicaciones para stock.
     """
     idestante = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    idpasillo = models.ForeignKey(Pasillo, on_delete=models.CASCADE, db_column='idpasillo')
+    idzona = models.ForeignKey(Zona, on_delete=models.CASCADE, db_column='idzona', null=True, blank=True)
     nombre = models.CharField(max_length=100)
-    codigo = models.CharField(max_length=20)
+    codigo = models.CharField(max_length=20, blank=True, default='')
     x = models.IntegerField(default=0)
     y = models.IntegerField(default=0)
     ancho = models.IntegerField(default=20)
@@ -113,26 +71,17 @@ class Estante(AuditableBaseModel):
 
     class Meta:
         app_label = 'layout'
-        db_table = 'estante'  # Nombre físico de la tabla en la base de datos
+        db_table = 'estante'
         verbose_name = 'Estante'
         verbose_name_plural = 'Estantes'
-        unique_together = ('idpasillo', 'codigo')  # El código de estante es único por pasillo
+        unique_together = ('idzona', 'codigo')
 
     def __str__(self):
         return f"{self.codigo} — {self.nombre}"
 
 
 class Nivel(AuditableBaseModel):
-    """Representa un nivel horizontal dentro de un estante.
-
-    Relación FK:
-        idestante -> Estante: Cada nivel pertenece a un estante.
-
-    Campos más importantes:
-        numero: Número de nivel (1, 2, 3, ...) dentro del estante.
-        altura: Altura del nivel en unidades de medida.
-        unique_together: El número de nivel debe ser único dentro de un mismo estante.
-    """
+    """Nivel horizontal dentro de un estante."""
     idnivel = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     idestante = models.ForeignKey(Estante, on_delete=models.CASCADE, db_column='idestante')
     nombre = models.CharField(max_length=100)
@@ -141,30 +90,17 @@ class Nivel(AuditableBaseModel):
 
     class Meta:
         app_label = 'layout'
-        db_table = 'nivel'  # Nombre físico de la tabla en la base de datos
+        db_table = 'nivel'
         verbose_name = 'Nivel'
         verbose_name_plural = 'Niveles'
-        unique_together = ('idestante', 'numero')  # El número de nivel es único por estante
+        unique_together = ('idestante', 'numero')
 
     def __str__(self):
         return f"Nivel {self.numero} — {self.nombre}"
 
 
 class Ubicacion(AuditableBaseModel):
-    """Representa una ubicación física específica dentro de un nivel.
-
-    Es la unidad más atómica del layout: aquí se almacena físicamente el inventario.
-
-    Relación FK:
-        idnivel -> Nivel: Cada ubicación pertenece a un nivel.
-
-    Campos más importantes:
-        codigo: Código único que identifica la ubicación (ej. A-01-01-001).
-        capacidadpeso: Capacidad máxima de peso soportada.
-        capacidadvolumen: Capacidad máxima de volumen.
-        estado_ubicacion: Estado actual (disponible, ocupada, reservada, bloqueada).
-        x, y: Coordenadas para representación visual dentro del nivel.
-    """
+    """Ubicación física dentro de un nivel. Aquí se almacena el inventario."""
     idubicacion = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     idnivel = models.ForeignKey(Nivel, on_delete=models.CASCADE, db_column='idnivel')
     codigo = models.CharField(max_length=30)
@@ -179,29 +115,17 @@ class Ubicacion(AuditableBaseModel):
 
     class Meta:
         app_label = 'layout'
-        db_table = 'ubicacion'  # Nombre físico de la tabla en la base de datos
+        db_table = 'ubicacion'
         verbose_name = 'Ubicación'
         verbose_name_plural = 'Ubicaciones'
-        unique_together = ('idnivel', 'codigo')  # El código de ubicación es único por nivel
+        unique_together = ('idnivel', 'codigo')
 
     def __str__(self):
         return self.codigo
 
 
 class Nodo(AuditableBaseModel):
-    """Representa un nodo en el grafo de navegación del almacén.
-
-    Los nodos se conectan entre sí mediante Conexiones para formar rutas
-    de desplazamiento dentro del almacén (ej. desde recepción hasta una ubicación).
-
-    Relación FK:
-        idalmacen -> Almacen: Cada nodo pertenece a un almacén.
-        idubicacion -> Ubicacion (opcional): Nodo asociado a una ubicación física.
-
-    Campos más importantes:
-        tipo: Tipo de nodo (entrada, salida, esquina, intersección, punto_recogida).
-        coordenada_x, coordenada_y: Coordenadas en el plano del almacén.
-    """
+    """Nodo en el grafo de navegación. Se coloca sobre caminos (zonas tipo camino)."""
     TIPO_CHOICES = [
         ('entrada', 'Entrada'),
         ('salida', 'Salida'),
@@ -210,7 +134,7 @@ class Nodo(AuditableBaseModel):
         ('punto_recogida', 'Punto de Recogida'),
     ]
     idnodo = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    idalmacen = models.ForeignKey('empresa.Almacen', on_delete=models.CASCADE, db_column='idalmacen')
+    idzona = models.ForeignKey(Zona, on_delete=models.CASCADE, db_column='idzona', null=True, blank=True)
     nombre = models.CharField(max_length=100)
     tipo = models.CharField(max_length=20, choices=TIPO_CHOICES)
     coordenada_x = models.IntegerField()
@@ -219,28 +143,16 @@ class Nodo(AuditableBaseModel):
 
     class Meta:
         app_label = 'layout'
-        db_table = 'nodo'  # Nombre físico de la tabla en la base de datos
+        db_table = 'nodo'
         verbose_name = 'Nodo'
         verbose_name_plural = 'Nodos'
-        # Sin unique_together: un nodo puede aparecer varias veces si se necesitan nodos duplicados
 
     def __str__(self):
         return f"{self.nombre} ({self.tipo}) [{self.coordenada_x}, {self.coordenada_y}]"
 
 
 class Conexion(AuditableBaseModel):
-    """Representa una conexión o arista entre dos nodos del grafo de navegación.
-
-    Relación FK:
-        idnodoorigen -> Nodo: Nodo de inicio de la conexión.
-        idnododestino -> Nodo: Nodo de destino de la conexión.
-        Ambos con related_name para acceso inverso diferenciado.
-
-    Campos más importantes:
-        distancia: Distancia en metros entre los dos nodos.
-        tipo: Tipo de conexión (pasillo, cruce, acceso directo).
-        bidireccional: Indica si se puede recorrer en ambos sentidos.
-    """
+    """Conexión entre dos nodos para rutas de navegación."""
     TYPE_CHOICES = [
         ('pasillo', 'Pasillo'),
         ('cruce', 'Cruce'),
@@ -255,10 +167,10 @@ class Conexion(AuditableBaseModel):
 
     class Meta:
         app_label = 'layout'
-        db_table = 'conexion'  # Nombre físico de la tabla en la base de datos
+        db_table = 'conexion'
         verbose_name = 'Conexión'
         verbose_name_plural = 'Conexiones'
-        unique_together = ('idnodoorigen', 'idnododestino')  # Solo una conexión por par origen-destino
+        unique_together = ('idnodoorigen', 'idnododestino')
 
     def __str__(self):
         return f"{self.idnodoorigen.nombre} → {self.idnododestino.nombre} ({self.distancia}m)"

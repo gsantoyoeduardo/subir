@@ -41,9 +41,9 @@ class UsuarioViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
-        idempresa = self.request.query_params.get('idempresa')
-        if idempresa:
-            qs = qs.filter(idempresa_id=idempresa)
+        idsucursal = self.request.query_params.get('idsucursal')
+        if idsucursal:
+            qs = qs.filter(idsucursal_id=idsucursal)
         return qs
 
     @action(detail=False, methods=['get', 'put', 'patch'], url_path='me')
@@ -182,15 +182,20 @@ class RolViewSet(viewsets.ModelViewSet):
         )
 
 
-class PermisoViewSet(viewsets.ReadOnlyModelViewSet):
+class PermisoViewSet(viewsets.ModelViewSet):
     """
-    ViewSet de solo lectura para el modelo Permiso.
-
-    Únicamente expone list y retrieve. Los permisos se crean en base de datos
-    a través de migraciones o seeds, no desde la API.
+    ViewSet para el modelo Permiso.
+    CRUD completo para gestionar permisos del sistema.
     """
     queryset = Permiso.objects.all()
     serializer_class = PermisoSerializer
+
+    @action(detail=True, methods=['patch'], url_path='estado')
+    def toggle_estado(self, request, pk=None):
+        permiso = self.get_object()
+        permiso.estado = request.data.get('estado', not permiso.estado)
+        permiso.save(update_fields=['estado'])
+        return Response({'estado': permiso.estado})
 
 
 class SesionUsuarioViewSet(viewsets.ModelViewSet):

@@ -16,7 +16,7 @@ interface FilterBarProps {
 export default function FilterBar({ filtros }: FilterBarProps) {
   return (
     <div className="flex flex-wrap gap-3 mb-4">
-      {filtros.map((filtro) => (
+      {(filtros ?? []).map((filtro) => (
         <div key={filtro.label} className="flex items-center gap-2">
           <label className="text-sm text-gray-600 font-medium">{filtro.label}:</label>
           <select
@@ -25,7 +25,7 @@ export default function FilterBar({ filtros }: FilterBarProps) {
             className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
           >
             {filtro.placeholder && <option value="">{filtro.placeholder}</option>}
-            {filtro.options.map((opt) => (
+            {(filtro.options ?? []).map((opt) => (
               <option key={opt.value} value={opt.value}>{opt.label}</option>
             ))}
           </select>

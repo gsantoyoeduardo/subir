@@ -16,7 +16,6 @@ class Zona:
     estado: bool = True
 
 @dataclass
-class Pasillo:
     idpasillo: uuid.UUID = field(default_factory=uuid.uuid4)
     idzona: uuid.UUID = field(default_factory=uuid.uuid4)
     nombre: str = ''

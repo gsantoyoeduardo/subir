@@ -1,8 +1,10 @@
 import uuid
+from decimal import Decimal
 from datetime import datetime
 from django.db import models
 from django.db.models.signals import post_save, pre_save, pre_delete
 from django.dispatch import receiver
+
 
 AUDIT_MAP = {}
 AUDIT_ENABLED = True
@@ -20,6 +22,8 @@ def serialize_instance(instance):
             data[field.name] = str(value.pk)
         elif isinstance(value, uuid.UUID):
             data[field.name] = str(value)
+        elif isinstance(value, Decimal):
+            data[field.name] = float(value)
         elif isinstance(value, datetime):
             data[field.name] = value.isoformat()
         elif hasattr(value, 'isoformat'):

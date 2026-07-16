@@ -10,7 +10,7 @@ from src.infrastructure.serializers.picking_serializer import (
 
 
 class OrdenPickingViewSet(viewsets.ModelViewSet):
-    queryset = OrdenPicking.objects.none()
+    queryset = OrdenPicking.objects.select_related('idalmacen__idsucursal').all()
     serializer_class = OrdenPickingSerializer
 
     def get_serializer_class(self):
@@ -19,10 +19,7 @@ class OrdenPickingViewSet(viewsets.ModelViewSet):
         return OrdenPickingSerializer
 
     def get_queryset(self):
-        idempresa = getattr(self.request.user, 'idempresa_id', None)
         qs = OrdenPicking.objects.select_related('idalmacen__idsucursal')
-        if idempresa:
-            qs = qs.filter(idalmacen__idsucursal__idempresa_id=idempresa)
         idalmacen = self.request.query_params.get('idalmacen')
         if idalmacen:
             qs = qs.filter(idalmacen_id=idalmacen)
@@ -77,14 +74,11 @@ class OrdenPickingViewSet(viewsets.ModelViewSet):
 
 
 class DetallePickingViewSet(viewsets.ModelViewSet):
-    queryset = DetallePicking.objects.none()
+    queryset = DetallePicking.objects.select_related('idorden__idalmacen__idsucursal').all()
     serializer_class = DetallePickingSerializer
 
     def get_queryset(self):
-        idempresa = getattr(self.request.user, 'idempresa_id', None)
         qs = DetallePicking.objects.select_related('idorden__idalmacen__idsucursal')
-        if idempresa:
-            qs = qs.filter(idorden__idalmacen__idsucursal__idempresa_id=idempresa)
         idorden = self.request.query_params.get('idorden')
         if idorden:
             qs = qs.filter(idorden_id=idorden)
@@ -128,15 +122,11 @@ class DetallePickingViewSet(viewsets.ModelViewSet):
 
 
 class IncidenciaViewSet(viewsets.ModelViewSet):
-    queryset = Incidencia.objects.none()
+    queryset = Incidencia.objects.select_related('iddetalle__idorden__idalmacen__idsucursal').all()
     serializer_class = IncidenciaSerializer
 
     def get_queryset(self):
-        idempresa = getattr(self.request.user, 'idempresa_id', None)
-        qs = Incidencia.objects.select_related('iddetalle__idorden__idalmacen__idsucursal')
-        if idempresa:
-            qs = qs.filter(iddetalle__idorden__idalmacen__idsucursal__idempresa_id=idempresa)
-        return qs
+        return Incidencia.objects.select_related('iddetalle__idorden__idalmacen__idsucursal').all()
 
     @action(detail=True, methods=['post'], url_path='resolver')
     def resolver(self, request, pk=None):

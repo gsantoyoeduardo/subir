@@ -78,8 +78,8 @@ function CategoriasABM() {
   const fetchData = async () => {
     try {
       const catRes = await categoriaService.list()
-      setItems(catRes.data.results)
-      setAllCats(catRes.data.results)
+      setItems(catRes.data.results ?? [])
+      setAllCats(catRes.data.results ?? [])
     } catch { addToast('error', 'Error al cargar categorías') } finally { setLoading(false) }
   }
   useEffect(() => { fetchData() }, [])
@@ -124,7 +124,7 @@ function CategoriasABM() {
     { successMessage: 'Estado actualizado', onSuccess: () => { setConfirmToggle(null); fetchData() } }
   )
 
-  const getPadre = (id: string | null) => id ? allCats.find((c) => c.idcategoria === id)?.nombre || '\u2014' : '\u2014'
+  const getPadre = (id: string | null) => id ? allCats.find((c) => c.idcategoria === id)?.nombre || '—' : '—'
 
   const ic = (key: string) => `w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none ${fieldErrors[key] ? 'border-red-500' : ''}`
 
@@ -153,7 +153,7 @@ function CategoriasABM() {
       <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar Categoría' : 'Nueva Categoría'}>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium mb-1">Nombre *</label>
+            <label className="block text-sm font-medium mb-1">Nombre</label>
             <input type="text" value={form.nombre} onChange={(e) => { setForm({ ...form, nombre: e.target.value }); setFieldErrors((p) => ({ ...p, nombre: '' })) }} className={ic('nombre')} />
             {fieldErrors.nombre && <p className="text-red-500 text-xs mt-1">{fieldErrors.nombre}</p>}
           </div>
@@ -178,8 +178,8 @@ function CategoriasABM() {
         </form>
       </Modal>
 
-      <ConfirmDialog isOpen={!!confirmDelete} onClose={() => setConfirmDelete(null)} onConfirm={() => handleDeleteConfirm()} title="Eliminar Categoría" message={`\u00bfEst\u00e1 seguro de eliminar "${confirmDelete?.nombre}"?`} confirmLabel="Eliminar" confirmVariant="danger" isLoading={deleting} />
-      <ConfirmDialog isOpen={!!confirmToggle} onClose={() => setConfirmToggle(null)} onConfirm={() => handleToggleConfirm()} title={confirmToggle?.estado ? 'Desactivar Categoría' : 'Activar Categoría'} message={`\u00bfEst\u00e1 seguro de ${confirmToggle?.estado ? 'desactivar' : 'activar'} "${confirmToggle?.nombre}"?`} confirmLabel={confirmToggle?.estado ? 'Desactivar' : 'Activar'} confirmVariant="primary" isLoading={toggling} />
+      <ConfirmDialog isOpen={!!confirmDelete} onClose={() => setConfirmDelete(null)} onConfirm={() => handleDeleteConfirm()} title="Eliminar Categoría" message={`¿Está seguro de eliminar "${confirmDelete?.nombre}"?`} confirmLabel="Eliminar" confirmVariant="danger" isLoading={deleting} />
+      <ConfirmDialog isOpen={!!confirmToggle} onClose={() => setConfirmToggle(null)} onConfirm={() => handleToggleConfirm()} title={confirmToggle?.estado ? 'Desactivar Categoría' : 'Activar Categoría'} message={`¿Está seguro de ${confirmToggle?.estado ? 'desactivar' : 'activar'} "${confirmToggle?.nombre}"?`} confirmLabel={confirmToggle?.estado ? 'Desactivar' : 'Activar'} confirmVariant="primary" isLoading={toggling} />
     </div>
   )
 }
@@ -218,7 +218,7 @@ function ProductosABM() {
   const fetchData = async () => {
     try {
       const [pRes, cRes] = await Promise.all([productoService.list(filterCat || undefined, search || undefined), categoriaService.list()])
-      setItems(pRes.data.results); setCategorias(cRes.data.results)
+      setItems(pRes.data.results ?? []); setCategorias(cRes.data.results ?? [])
     } catch { addToast('error', 'Error al cargar productos') } finally { setLoading(false) }
   }
   useEffect(() => { fetchData() }, [filterCat, search])
@@ -305,7 +305,7 @@ function ProductosABM() {
           <h2 className="text-xl font-bold text-gray-800">Productos</h2>
           <select value={filterCat} onChange={(e) => setFilterCat(e.target.value)} className="px-3 py-1 border rounded-lg text-sm">
             <option value="">Todas las categorías</option>
-            {categorias.map((c) => <option key={c.idcategoria} value={c.idcategoria}>{c.nombre}</option>)}
+            {(categorias ?? []).map((c) => <option key={c.idcategoria} value={c.idcategoria}>{c.nombre}</option>)}
           </select>
           <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar..." className="px-3 py-1 border rounded-lg text-sm w-48" />
         </div>
@@ -315,21 +315,21 @@ function ProductosABM() {
       <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar Producto' : 'Nuevo Producto'} size="lg">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium mb-1">Categoría *</label>
+            <label className="block text-sm font-medium mb-1">Categoría</label>
             <select value={form.idcategoria} onChange={(e) => { setForm({ ...form, idcategoria: e.target.value }); setFieldErrors((p) => ({ ...p, idcategoria: '' })) }} className={ic('idcategoria')}>
               <option value="">Seleccionar</option>
-              {categorias.map((c) => <option key={c.idcategoria} value={c.idcategoria}>{c.nombre}</option>)}
+              {(categorias ?? []).map((c) => <option key={c.idcategoria} value={c.idcategoria}>{c.nombre}</option>)}
             </select>
             {fieldErrors.idcategoria && <p className="text-red-500 text-xs mt-1">{fieldErrors.idcategoria}</p>}
           </div>
           <div className="grid grid-cols-3 gap-4">
             <div>
-              <label className="block text-sm font-medium mb-1">Código *</label>
+              <label className="block text-sm font-medium mb-1">Código</label>
               <input type="text" value={form.codigo} onChange={(e) => { setForm({ ...form, codigo: e.target.value }); setFieldErrors((p) => ({ ...p, codigo: '' })) }} className={ic('codigo')} />
               {fieldErrors.codigo && <p className="text-red-500 text-xs mt-1">{fieldErrors.codigo}</p>}
             </div>
             <div className="col-span-2">
-              <label className="block text-sm font-medium mb-1">Nombre *</label>
+              <label className="block text-sm font-medium mb-1">Nombre</label>
               <input type="text" value={form.nombre} onChange={(e) => { setForm({ ...form, nombre: e.target.value }); setFieldErrors((p) => ({ ...p, nombre: '' })) }} className={ic('nombre')} />
               {fieldErrors.nombre && <p className="text-red-500 text-xs mt-1">{fieldErrors.nombre}</p>}
             </div>
@@ -388,8 +388,8 @@ function ProductosABM() {
         </form>
       </Modal>
 
-      <ConfirmDialog isOpen={!!confirmDelete} onClose={() => setConfirmDelete(null)} onConfirm={() => handleDeleteConfirm()} title="Eliminar Producto" message={`\u00bfEst\u00e1 seguro de eliminar "${confirmDelete?.nombre}"?`} confirmLabel="Eliminar" confirmVariant="danger" isLoading={deleting} />
-      <ConfirmDialog isOpen={!!confirmToggle} onClose={() => setConfirmToggle(null)} onConfirm={() => handleToggleConfirm()} title={confirmToggle?.estado ? 'Desactivar Producto' : 'Activar Producto'} message={`\u00bfEst\u00e1 seguro de ${confirmToggle?.estado ? 'desactivar' : 'activar'} "${confirmToggle?.nombre}"?`} confirmLabel={confirmToggle?.estado ? 'Desactivar' : 'Activar'} confirmVariant="primary" isLoading={toggling} />
+      <ConfirmDialog isOpen={!!confirmDelete} onClose={() => setConfirmDelete(null)} onConfirm={() => handleDeleteConfirm()} title="Eliminar Producto" message={`¿Está seguro de eliminar "${confirmDelete?.nombre}"?`} confirmLabel="Eliminar" confirmVariant="danger" isLoading={deleting} />
+      <ConfirmDialog isOpen={!!confirmToggle} onClose={() => setConfirmToggle(null)} onConfirm={() => handleToggleConfirm()} title={confirmToggle?.estado ? 'Desactivar Producto' : 'Activar Producto'} message={`¿Está seguro de ${confirmToggle?.estado ? 'desactivar' : 'activar'} "${confirmToggle?.nombre}"?`} confirmLabel={confirmToggle?.estado ? 'Desactivar' : 'Activar'} confirmVariant="primary" isLoading={toggling} />
     </div>
   )
 }
@@ -428,7 +428,7 @@ function LotesABM() {
   const fetchData = async () => {
     try {
       const [lRes, pRes] = await Promise.all([loteService.list(filterProd || undefined), productoService.list()])
-      setItems(lRes.data.results); setProductos(pRes.data.results)
+      setItems(lRes.data.results ?? []); setProductos(pRes.data.results ?? [])
     } catch { addToast('error', 'Error al cargar lotes') } finally { setLoading(false) }
   }
   useEffect(() => { fetchData() }, [filterProd])
@@ -507,7 +507,7 @@ function LotesABM() {
           <h2 className="text-xl font-bold text-gray-800">Lotes</h2>
           <select value={filterProd} onChange={(e) => setFilterProd(e.target.value)} className="px-3 py-1 border rounded-lg text-sm">
             <option value="">Todos los productos</option>
-            {productos.filter((p) => p.maneja_lotes).map((p) => <option key={p.idproducto} value={p.idproducto}>{p.nombre}</option>)}
+            {(productos ?? []).filter((p) => p.maneja_lotes).map((p) => <option key={p.idproducto} value={p.idproducto}>{p.nombre}</option>)}
           </select>
         </div>
         <button onClick={handleOpenCreate} className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Nuevo Lote</button>
@@ -516,16 +516,16 @@ function LotesABM() {
       <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar Lote' : 'Nuevo Lote'} size="lg">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium mb-1">Producto *</label>
+            <label className="block text-sm font-medium mb-1">Producto</label>
             <select value={form.idproducto} onChange={(e) => { setForm({ ...form, idproducto: e.target.value }); setFieldErrors((p) => ({ ...p, idproducto: '' })) }} className={ic('idproducto')}>
               <option value="">Seleccionar</option>
-              {productos.map((p) => <option key={p.idproducto} value={p.idproducto}>{p.nombre}</option>)}
+              {(productos ?? []).map((p) => <option key={p.idproducto} value={p.idproducto}>{p.nombre}</option>)}
             </select>
             {fieldErrors.idproducto && <p className="text-red-500 text-xs mt-1">{fieldErrors.idproducto}</p>}
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium mb-1">Número Lote *</label>
+              <label className="block text-sm font-medium mb-1">Número Lote</label>
               <input type="text" value={form.numero_lote} onChange={(e) => { setForm({ ...form, numero_lote: e.target.value }); setFieldErrors((p) => ({ ...p, numero_lote: '' })) }} className={ic('numero_lote')} />
               {fieldErrors.numero_lote && <p className="text-red-500 text-xs mt-1">{fieldErrors.numero_lote}</p>}
             </div>
@@ -543,12 +543,12 @@ function LotesABM() {
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium mb-1">Cantidad Inicial *</label>
+              <label className="block text-sm font-medium mb-1">Cantidad Inicial</label>
               <input type="number" step="0.01" value={form.cantidad_inicial} onChange={(e) => { setForm({ ...form, cantidad_inicial: e.target.value }); setFieldErrors((p) => ({ ...p, cantidad_inicial: '' })) }} className={ic('cantidad_inicial')} />
               {fieldErrors.cantidad_inicial && <p className="text-red-500 text-xs mt-1">{fieldErrors.cantidad_inicial}</p>}
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Cantidad Actual *</label>
+              <label className="block text-sm font-medium mb-1">Cantidad Actual</label>
               <input type="number" step="0.01" value={form.cantidad_actual} onChange={(e) => { setForm({ ...form, cantidad_actual: e.target.value }); setFieldErrors((p) => ({ ...p, cantidad_actual: '' })) }} className={ic('cantidad_actual')} />
               {fieldErrors.cantidad_actual && <p className="text-red-500 text-xs mt-1">{fieldErrors.cantidad_actual}</p>}
             </div>
@@ -563,8 +563,8 @@ function LotesABM() {
         </form>
       </Modal>
 
-      <ConfirmDialog isOpen={!!confirmDelete} onClose={() => setConfirmDelete(null)} onConfirm={() => handleDeleteConfirm()} title="Eliminar Lote" message={`\u00bfEst\u00e1 seguro de eliminar el lote "${confirmDelete?.numero_lote}"?`} confirmLabel="Eliminar" confirmVariant="danger" isLoading={deleting} />
-      <ConfirmDialog isOpen={!!confirmToggle} onClose={() => setConfirmToggle(null)} onConfirm={() => handleToggleConfirm()} title={confirmToggle?.estado ? 'Desactivar Lote' : 'Activar Lote'} message={`\u00bfEst\u00e1 seguro de ${confirmToggle?.estado ? 'desactivar' : 'activar'} el lote "${confirmToggle?.numero_lote}"?`} confirmLabel={confirmToggle?.estado ? 'Desactivar' : 'Activar'} confirmVariant="primary" isLoading={toggling} />
+      <ConfirmDialog isOpen={!!confirmDelete} onClose={() => setConfirmDelete(null)} onConfirm={() => handleDeleteConfirm()} title="Eliminar Lote" message={`¿Está seguro de eliminar el lote "${confirmDelete?.numero_lote}"?`} confirmLabel="Eliminar" confirmVariant="danger" isLoading={deleting} />
+      <ConfirmDialog isOpen={!!confirmToggle} onClose={() => setConfirmToggle(null)} onConfirm={() => handleToggleConfirm()} title={confirmToggle?.estado ? 'Desactivar Lote' : 'Activar Lote'} message={`¿Está seguro de ${confirmToggle?.estado ? 'desactivar' : 'activar'} el lote "${confirmToggle?.numero_lote}"?`} confirmLabel={confirmToggle?.estado ? 'Desactivar' : 'Activar'} confirmVariant="primary" isLoading={toggling} />
     </div>
   )
 }
@@ -602,7 +602,7 @@ function InventarioABM() {
   const fetchData = async () => {
     try {
       const [iRes, pRes] = await Promise.all([inventarioService.list(filterProd || undefined), productoService.list()])
-      setItems(iRes.data.results); setProductos(pRes.data.results)
+      setItems(iRes.data.results ?? []); setProductos(pRes.data.results ?? [])
     } catch { addToast('error', 'Error al cargar inventario') } finally { setLoading(false) }
   }
   useEffect(() => { fetchData() }, [filterProd])
@@ -676,7 +676,7 @@ function InventarioABM() {
           <h2 className="text-xl font-bold text-gray-800">Inventario</h2>
           <select value={filterProd} onChange={(e) => setFilterProd(e.target.value)} className="px-3 py-1 border rounded-lg text-sm">
             <option value="">Todos los productos</option>
-            {productos.map((p) => <option key={p.idproducto} value={p.idproducto}>{p.nombre}</option>)}
+            {(productos ?? []).map((p) => <option key={p.idproducto} value={p.idproducto}>{p.nombre}</option>)}
           </select>
         </div>
         <button onClick={handleOpenCreate} className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Nuevo Registro</button>
@@ -685,15 +685,15 @@ function InventarioABM() {
       <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar Inventario' : 'Nuevo Inventario'}>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium mb-1">Producto *</label>
+            <label className="block text-sm font-medium mb-1">Producto</label>
             <select value={form.idproducto} onChange={(e) => { setForm({ ...form, idproducto: e.target.value }); setFieldErrors((p) => ({ ...p, idproducto: '' })) }} className={ic('idproducto')}>
               <option value="">Seleccionar</option>
-              {productos.map((p) => <option key={p.idproducto} value={p.idproducto}>{p.nombre}</option>)}
+              {(productos ?? []).map((p) => <option key={p.idproducto} value={p.idproducto}>{p.nombre}</option>)}
             </select>
             {fieldErrors.idproducto && <p className="text-red-500 text-xs mt-1">{fieldErrors.idproducto}</p>}
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">ID Ubicación *</label>
+            <label className="block text-sm font-medium mb-1">ID Ubicación</label>
             <input type="text" value={form.idubicacion} onChange={(e) => { setForm({ ...form, idubicacion: e.target.value }); setFieldErrors((p) => ({ ...p, idubicacion: '' })) }} className={ic('idubicacion')} />
             {fieldErrors.idubicacion && <p className="text-red-500 text-xs mt-1">{fieldErrors.idubicacion}</p>}
           </div>
@@ -702,7 +702,7 @@ function InventarioABM() {
             <input type="text" value={form.idlote} onChange={(e) => setForm({ ...form, idlote: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Cantidad *</label>
+            <label className="block text-sm font-medium mb-1">Cantidad</label>
             <input type="number" step="0.01" value={form.cantidad} onChange={(e) => { setForm({ ...form, cantidad: e.target.value }); setFieldErrors((p) => ({ ...p, cantidad: '' })) }} className={ic('cantidad')} />
             {fieldErrors.cantidad && <p className="text-red-500 text-xs mt-1">{fieldErrors.cantidad}</p>}
           </div>
@@ -716,8 +716,8 @@ function InventarioABM() {
         </form>
       </Modal>
 
-      <ConfirmDialog isOpen={!!confirmDelete} onClose={() => setConfirmDelete(null)} onConfirm={() => handleDeleteConfirm()} title="Eliminar Registro" message={`\u00bfEst\u00e1 seguro de eliminar este registro de inventario?`} confirmLabel="Eliminar" confirmVariant="danger" isLoading={deleting} />
-      <ConfirmDialog isOpen={!!confirmToggle} onClose={() => setConfirmToggle(null)} onConfirm={() => handleToggleConfirm()} title={confirmToggle?.estado ? 'Desactivar Registro' : 'Activar Registro'} message={`\u00bfEst\u00e1 seguro de ${confirmToggle?.estado ? 'desactivar' : 'activar'} este registro?`} confirmLabel={confirmToggle?.estado ? 'Desactivar' : 'Activar'} confirmVariant="primary" isLoading={toggling} />
+      <ConfirmDialog isOpen={!!confirmDelete} onClose={() => setConfirmDelete(null)} onConfirm={() => handleDeleteConfirm()} title="Eliminar Registro" message={`¿Está seguro de eliminar este registro de inventario?`} confirmLabel="Eliminar" confirmVariant="danger" isLoading={deleting} />
+      <ConfirmDialog isOpen={!!confirmToggle} onClose={() => setConfirmToggle(null)} onConfirm={() => handleToggleConfirm()} title={confirmToggle?.estado ? 'Desactivar Registro' : 'Activar Registro'} message={`¿Está seguro de ${confirmToggle?.estado ? 'desactivar' : 'activar'} este registro?`} confirmLabel={confirmToggle?.estado ? 'Desactivar' : 'Activar'} confirmVariant="primary" isLoading={toggling} />
     </div>
   )
 }
@@ -746,7 +746,7 @@ function KardexView() {
   const fetchData = () => {
     setLoading(true)
     Promise.all([kardexService.list(filterProd || undefined), productoService.list()])
-      .then(([kRes, pRes]) => { setItems(kRes.data.results); setProductos(pRes.data.results) })
+      .then(([kRes, pRes]) => { setItems(kRes.data.results ?? []); setProductos(pRes.data.results ?? []) })
       .catch(() => { addToast('error', 'Error al cargar kardex') })
       .finally(() => setLoading(false))
   }
@@ -776,7 +776,7 @@ function KardexView() {
           <h2 className="text-xl font-bold text-gray-800">Kardex</h2>
           <select value={filterProd} onChange={(e) => setFilterProd(e.target.value)} className="px-3 py-1 border rounded-lg text-sm">
             <option value="">Todos los productos</option>
-            {productos.map((p) => <option key={p.idproducto} value={p.idproducto}>{p.nombre}</option>)}
+            {(productos ?? []).map((p) => <option key={p.idproducto} value={p.idproducto}>{p.nombre}</option>)}
           </select>
         </div>
       </div>
@@ -843,7 +843,7 @@ function PickingView() {
             <label className="block text-sm font-medium mb-1">Producto</label>
             <select value={selectedProducto} onChange={(e) => setSelectedProducto(e.target.value)} className="w-full px-3 py-2 border rounded-lg">
               <option value="">Seleccionar</option>
-              {productos.map((p) => <option key={p.idproducto} value={p.idproducto}>{p.codigo} - {p.nombre}</option>)}
+              {(productos ?? []).map((p) => <option key={p.idproducto} value={p.idproducto}>{p.codigo} - {p.nombre}</option>)}
             </select>
           </div>
           <div>
@@ -870,8 +870,8 @@ function PickingView() {
         <div className="bg-white rounded-lg shadow p-6">
           <div className="flex justify-between items-start mb-4">
             <div>
-              <h3 className="text-lg font-semibold">{result.producto.nombre}</h3>
-              <p className="text-sm text-gray-500">Código: {result.producto.codigo} | Estrategia: <span className="font-bold text-blue-600">{result.estrategia}</span></p>
+              <h3 className="text-lg font-semibold">{result.producto?.nombre}</h3>
+              <p className="text-sm text-gray-500">Código: {result.producto?.codigo} | Estrategia: <span className="font-bold text-blue-600">{result.estrategia}</span></p>
             </div>
             <div className={`text-sm px-3 py-1 rounded-full ${result.completo ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
               {result.completo ? 'Completo' : `Faltante: ${result.faltante}`}
@@ -888,13 +888,13 @@ function PickingView() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
-              {result.picking.map((pick, idx) => (
+              {(result.picking ?? []).map((pick, idx) => (
                 <tr key={idx} className="hover:bg-gray-50">
                   <td className="px-4 py-2 text-sm">{idx + 1}</td>
                   <td className="px-4 py-2 text-sm font-mono">{pick.ubicacion_codigo}</td>
-                  <td className="px-4 py-2 text-sm">{pick.lote_numero || '\u2014'}</td>
-                  <td className="px-4 py-2 text-sm">{pick.vencimiento || '\u2014'}</td>
-                  <td className="px-4 py-2 text-sm text-right font-bold">{pick.cantidad_pickear} {result.producto.unidad_medida}</td>
+                  <td className="px-4 py-2 text-sm">{pick.lote_numero || '—'}</td>
+                  <td className="px-4 py-2 text-sm">{pick.vencimiento || '—'}</td>
+                  <td className="px-4 py-2 text-sm text-right font-bold">{pick.cantidad_pickear} {result.producto?.unidad_medida}</td>
                 </tr>
               ))}
             </tbody>

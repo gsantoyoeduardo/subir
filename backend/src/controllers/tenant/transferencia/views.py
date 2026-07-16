@@ -10,7 +10,7 @@ from src.infrastructure.serializers.transferencia_serializer import (
 
 
 class TransferenciaViewSet(viewsets.ModelViewSet):
-    queryset = Transferencia.objects.none()
+    queryset = Transferencia.objects.select_related('idalmacen_origen__idsucursal', 'idalmacen_destino__idsucursal').order_by('-fecha_creacion')
     serializer_class = TransferenciaSerializer
 
     def get_serializer_class(self):
@@ -19,10 +19,7 @@ class TransferenciaViewSet(viewsets.ModelViewSet):
         return TransferenciaSerializer
 
     def get_queryset(self):
-        idempresa = getattr(self.request.user, 'idempresa_id', None)
         qs = Transferencia.objects.select_related('idalmacen_origen__idsucursal', 'idalmacen_destino__idsucursal').order_by('-fecha_creacion')
-        if idempresa:
-            qs = qs.filter(idalmacen_origen__idsucursal__idempresa_id=idempresa)
         estado = self.request.query_params.get('estado')
         if estado:
             qs = qs.filter(estado=estado)
@@ -76,14 +73,11 @@ class TransferenciaViewSet(viewsets.ModelViewSet):
 
 
 class DetalleTransferenciaViewSet(viewsets.ModelViewSet):
-    queryset = DetalleTransferencia.objects.none()
+    queryset = DetalleTransferencia.objects.select_related('idtransferencia__idalmacen_origen__idsucursal').all()
     serializer_class = DetalleTransferenciaSerializer
 
     def get_queryset(self):
-        idempresa = getattr(self.request.user, 'idempresa_id', None)
         qs = DetalleTransferencia.objects.select_related('idtransferencia__idalmacen_origen__idsucursal')
-        if idempresa:
-            qs = qs.filter(idtransferencia__idalmacen_origen__idsucursal__idempresa_id=idempresa)
         idtransferencia = self.request.query_params.get('idtransferencia')
         if idtransferencia:
             qs = qs.filter(idtransferencia_id=idtransferencia)

@@ -1,7 +1,7 @@
 ﻿/**
  * Store de notificaciones toast (Zustand).
- * Administra una cola de notificaciones temporales con auto-eliminaci\u00f3n
- * despu\u00e9s de 4 segundos. Soporta tipos: success, error, info.
+ * Administra una cola de notificaciones temporales con auto-eliminación
+ * después de 4 segundos. Soporta tipos: success, error, info.
  */
 import { create } from 'zustand'
 
@@ -17,13 +17,13 @@ interface ToastState {
   removeToast: (id: number) => void
 }
 
-// Contador incremental para IDs \u00fanicos de toast
+// Contador incremental para IDs únicos de toast
 let toastId = 0
 
 export const useToastStore = create<ToastState>((set) => ({
   toasts: [],
 
-  // Agrega un nuevo toast y programa su eliminaci\u00f3n autom\u00e1tica tras 4s
+  // Agrega un nuevo toast y programa su eliminación automática tras 4s
   addToast: (type, message) => {
     const id = ++toastId
     set((state) => ({ toasts: [...state.toasts, { id, type, message }] }))

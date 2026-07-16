@@ -85,7 +85,7 @@ function KanbanPanel() {
         pickingService.list(filterAlmacen || undefined),
         almacenService.list(),
       ])
-      setOrdenes(oRes.data.results); setAlmacenes(aRes.data.results)
+      setOrdenes(oRes.data.results ?? []); setAlmacenes(aRes.data.results ?? [])
     } catch { addToast('error', 'Error al cargar órdenes') } finally { setLoading(false) }
   }
   useEffect(() => { fetchOrdenes() }, [filterAlmacen])
@@ -113,7 +113,7 @@ function KanbanPanel() {
     setSelectedOrden(orden)
     try {
       const { data } = await pickingService.getDetalles(orden.idordenpicking)
-      setDetalles(data)
+      setDetalles(data ?? [])
     } catch { addToast('error', 'Error al cargar detalles'); setDetalles([]) }
     setModalOpen(true)
   }
@@ -172,7 +172,7 @@ function KanbanPanel() {
           <h1 className="text-2xl font-bold text-gray-800">Panel de Picking</h1>
           <select value={filterAlmacen} onChange={(e) => setFilterAlmacen(e.target.value)} className="px-3 py-1 border rounded-lg text-sm">
             <option value="">Todos los almacenes</option>
-            {almacenes.map((a) => <option key={a.idalmacen} value={a.idalmacen}>{a.nombre}</option>)}
+            {(almacenes ?? []).map((a) => <option key={a.idalmacen} value={a.idalmacen}>{a.nombre}</option>)}
           </select>
         </div>
       </div>
@@ -183,10 +183,10 @@ function KanbanPanel() {
             <div key={estado} className={`rounded-lg border-2 ${estadoColors[estado]} p-3`}>
               <h3 className="font-semibold text-sm mb-3 flex justify-between">
                 {estadoLabels[estado]}
-                <span className="bg-white rounded-full px-2 text-xs">{ordenes.filter((o) => o.estado === estado).length}</span>
+                <span className="bg-white rounded-full px-2 text-xs">{(ordenes ?? []).filter((o) => o.estado === estado).length}</span>
               </h3>
               <div className="space-y-2 max-h-[500px] overflow-y-auto">
-                {ordenes.filter((o) => o.estado === estado).map((orden) => (
+                {(ordenes ?? []).filter((o) => o.estado === estado).map((orden) => (
                   <div key={orden.idordenpicking} className="bg-white rounded-lg shadow-sm p-3 border border-gray-100 cursor-pointer hover:shadow-md transition"
                     onClick={() => openDetalles(orden)}>
                     <div className="flex justify-between items-start">
@@ -215,7 +215,7 @@ function KanbanPanel() {
                     </div>
                   </div>
                 ))}
-                {ordenes.filter((o) => o.estado === estado).length === 0 && (
+                {(ordenes ?? []).filter((o) => o.estado === estado).length === 0 && (
                   <p className="text-xs text-gray-400 text-center py-4">Sin órdenes</p>
                 )}
               </div>
@@ -230,7 +230,7 @@ function KanbanPanel() {
             <span>Estado: <span className="font-bold">{selectedOrden?.estado}</span></span>
             <span>Prioridad: {selectedOrden?.prioridad}</span>
           </div>
-          {detalles.map((det) => (
+          {(detalles ?? []).map((det) => (
             <div key={det.iddetallepicking} className="border rounded-lg p-3">
               <div className="flex justify-between items-start">
                 <div>
@@ -273,14 +273,14 @@ function KanbanPanel() {
       <Modal isOpen={incidenciaOpen} onClose={() => setIncidenciaOpen(false)} title="Reportar Incidencia">
         <form onSubmit={handleReportar} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium mb-1">Tipo *</label>
+            <label className="block text-sm font-medium mb-1">Tipo</label>
             <select value={incidenciaForm.tipo} onChange={(e) => { setIncidenciaForm({ ...incidenciaForm, tipo: e.target.value }); setIncidenciaErrors((p) => ({ ...p, tipo: '' })) }} className={iic('tipo')} required>
               {['faltante','danado','caducado','ubicacion_vacia','otro'].map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
             {incidenciaErrors.tipo && <p className="text-red-500 text-xs mt-1">{incidenciaErrors.tipo}</p>}
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Descripción *</label>
+            <label className="block text-sm font-medium mb-1">Descripción</label>
             <textarea value={incidenciaForm.descripcion} onChange={(e) => { setIncidenciaForm({ ...incidenciaForm, descripcion: e.target.value }); setIncidenciaErrors((p) => ({ ...p, descripcion: '' })) }} className={iic('descripcion')} rows={3} required />
             {incidenciaErrors.descripcion && <p className="text-red-500 text-xs mt-1">{incidenciaErrors.descripcion}</p>}
           </div>
@@ -409,16 +409,16 @@ function OrdenesABM() {
       <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title="Nueva Orden de Picking">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium mb-1">Almacén *</label>
+            <label className="block text-sm font-medium mb-1">Almacén</label>
             <select value={form.idalmacen} onChange={(e) => { setForm({ ...form, idalmacen: e.target.value }); setFieldErrors((p) => ({ ...p, idalmacen: '' })) }} className={ic('idalmacen')} required>
               <option value="">Seleccionar</option>
-              {almacenes.map((a) => <option key={a.idalmacen} value={a.idalmacen}>{a.nombre}</option>)}
+            {(almacenes ?? []).map((a) => <option key={a.idalmacen} value={a.idalmacen}>{a.nombre}</option>)}
             </select>
             {fieldErrors.idalmacen && <p className="text-red-500 text-xs mt-1">{fieldErrors.idalmacen}</p>}
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium mb-1">Número Orden *</label>
+              <label className="block text-sm font-medium mb-1">Número Orden</label>
               <input type="text" value={form.numero_orden} onChange={(e) => { setForm({ ...form, numero_orden: e.target.value }); setFieldErrors((p) => ({ ...p, numero_orden: '' })) }} className={ic('numero_orden')} required />
               {fieldErrors.numero_orden && <p className="text-red-500 text-xs mt-1">{fieldErrors.numero_orden}</p>}
             </div>
@@ -486,7 +486,7 @@ function DetallesView() {
   const fetchData = async () => {
     try {
       const [dRes, oRes, pRes] = await Promise.all([detallePickingService.list(selectedOrden || undefined), pickingService.list(), productoService.list()])
-      setItems(dRes.data.results); setOrdenes(oRes.data.results); setProductos(pRes.data.results)
+      setItems(dRes.data.results ?? []); setOrdenes(oRes.data.results ?? []); setProductos(pRes.data.results ?? [])
     } catch { addToast('error', 'Error al cargar datos') } finally { setLoading(false) }
   }
   useEffect(() => { fetchData() }, [selectedOrden])
@@ -529,7 +529,7 @@ function DetallesView() {
           <h2 className="text-xl font-bold text-gray-800">Detalles de Picking</h2>
           <select value={selectedOrden} onChange={(e) => setSelectedOrden(e.target.value)} className="px-3 py-1 border rounded-lg text-sm">
             <option value="">Todas las órdenes</option>
-            {ordenes.map((o) => <option key={o.idordenpicking} value={o.idordenpicking}>{o.numero_orden}</option>)}
+            {(ordenes ?? []).map((o) => <option key={o.idordenpicking} value={o.idordenpicking}>{o.numero_orden}</option>)}
           </select>
         </div>
         {selectedOrden && <button onClick={() => { setForm({ idproducto: '', idubicacion: '', idlote: '', cantidad_solicitada: '0' }); setFieldErrors({}); setModalOpen(true) }} className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Agregar Producto</button>}
@@ -538,16 +538,16 @@ function DetallesView() {
       <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title="Agregar Producto a Orden">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium mb-1">Producto *</label>
+            <label className="block text-sm font-medium mb-1">Producto</label>
             <select value={form.idproducto} onChange={(e) => { setForm({ ...form, idproducto: e.target.value }); setFieldErrors((p) => ({ ...p, idproducto: '' })) }} className={ic('idproducto')} required>
               <option value="">Seleccionar</option>
-              {productos.map((p) => <option key={p.idproducto} value={p.idproducto}>{p.nombre}</option>)}
+              {(productos ?? []).map((p) => <option key={p.idproducto} value={p.idproducto}>{p.nombre}</option>)}
             </select>
             {fieldErrors.idproducto && <p className="text-red-500 text-xs mt-1">{fieldErrors.idproducto}</p>}
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium mb-1">Ubicación *</label>
+              <label className="block text-sm font-medium mb-1">Ubicación</label>
               <input type="text" value={form.idubicacion} onChange={(e) => { setForm({ ...form, idubicacion: e.target.value }); setFieldErrors((p) => ({ ...p, idubicacion: '' })) }} className={ic('idubicacion')} required />
               {fieldErrors.idubicacion && <p className="text-red-500 text-xs mt-1">{fieldErrors.idubicacion}</p>}
             </div>
@@ -557,7 +557,7 @@ function DetallesView() {
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Cantidad Solicitada *</label>
+            <label className="block text-sm font-medium mb-1">Cantidad Solicitada</label>
             <input type="number" step="0.01" value={form.cantidad_solicitada} onChange={(e) => { setForm({ ...form, cantidad_solicitada: e.target.value }); setFieldErrors((p) => ({ ...p, cantidad_solicitada: '' })) }} className={ic('cantidad_solicitada')} required />
             {fieldErrors.cantidad_solicitada && <p className="text-red-500 text-xs mt-1">{fieldErrors.cantidad_solicitada}</p>}
           </div>

@@ -6,7 +6,7 @@
 import api from './axios'
 import type { DashboardKPI } from '../types'
 
-/** Servicio de obtenci\u00f3n de KPIs para el dashboard principal */
+/** Servicio de obtención de KPIs para el dashboard principal */
 export const dashboardService = {
-  getKpis: () => api.get<DashboardKPI>('/tenant/api/dashboard/kpis/'),
+  getKpis: () => api.get<DashboardKPI>('/api/dashboard/kpis/'),
 }

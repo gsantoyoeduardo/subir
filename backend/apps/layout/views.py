@@ -1,155 +1,58 @@
-"""
-Vistas del módulo Layout (Diseño de almacén).
-
-Proporciona endpoints CRUD y acciones personalizadas para la jerarquía
-completa del layout de un almacén: Zonas, Pasillos, Estantes, Niveles,
-Ubicaciones, Nodos y Conexiones. También incluye un endpoint para
-calcular la ruta más corta entre dos nodos usando el algoritmo de Dijkstra.
-"""
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from .models import Zona, Pasillo, Estante, Nivel, Ubicacion, Nodo, Conexion
+from django.db import transaction
+from .models import Zona, Estante, Nivel, Ubicacion, Nodo, Conexion
 from .serializers import (
-    ZonaSerializer, ZonaListSerializer,
-    PasilloSerializer, PasilloListSerializer,
+    ZonaSerializer, ZonaTreeSerializer,
     EstanteSerializer, EstanteListSerializer,
     NivelSerializer, UbicacionSerializer,
     NodoSerializer, NodoListSerializer,
     ConexionSerializer,
 )
-from .dijkstra import shortest_path
 
 
 class ZonaViewSet(viewsets.ModelViewSet):
-    """
-    ViewSet para el modelo Zona.
-
-    Expone los endpoints estándar CRUD (list, create, retrieve, update, partial_update, destroy).
-    Permisos: Por defecto, las proporcionadas por la configuración global de DRF (generalmente IsAuthenticated).
-    Filtros:
-      - ?idalmacen=<uuid>: Filtra las zonas que pertenecen a un almacén específico.
-    Acciones personalizadas:
-      - PATCH /{pk}/estado/: Cambia el estado (activo/inactivo) de la zona.
-      - GET /{pk}/pasillos/: Lista los pasillos de la zona.
-      - POST /{pk}/pasillos/: Crea un nuevo pasillo dentro de la zona.
-    """
     queryset = Zona.objects.all()
     serializer_class = ZonaSerializer
 
-    def get_serializer_class(self):
-        if self.action == 'list':
-            return ZonaListSerializer
-        return ZonaSerializer
-
     def get_queryset(self):
         qs = super().get_queryset()
+        idpadre = self.request.query_params.get('idpadre')
+        tipo = self.request.query_params.get('tipo')
+        idsucursal = self.request.query_params.get('idsucursal')
         idalmacen = self.request.query_params.get('idalmacen')
+        if idpadre:
+            qs = qs.filter(idpadre_id=idpadre)
+        if tipo:
+            qs = qs.filter(tipo=tipo)
+        if idsucursal:
+            qs = qs.filter(idsucursal_id=idsucursal)
         if idalmacen:
             qs = qs.filter(idalmacen_id=idalmacen)
         return qs
 
+    @action(detail=False, methods=['get'])
+    def arbol(self, request):
+        """Devuelve el árbol completo de zonas para una sucursal."""
+        idsucursal = request.query_params.get('idsucursal')
+        if not idsucursal:
+            return Response({'error': 'idsucursal requerido'}, status=400)
+        raiz = Zona.objects.filter(idsucursal_id=idsucursal, tipo='sucursal', estado=True).first()
+        if not raiz:
+            return Response([])
+        serializer = ZonaTreeSerializer(raiz)
+        return Response(serializer.data)
+
     @action(detail=True, methods=['patch'], url_path='estado')
     def toggle_estado(self, request, pk=None):
-        """
-        Cambia el campo 'estado' (booleano) de la zona.
-        Si no se envía 'estado' en el body, alterna el valor actual.
-        """
         obj = self.get_object()
         obj.estado = request.data.get('estado', not obj.estado)
         obj.save(update_fields=['estado'])
         return Response({'estado': obj.estado})
-
-    @action(detail=True, methods=['get'], url_path='pasillos')
-    def pasillos(self, request, pk=None):
-        """Retorna todos los pasillos que pertenecen a esta zona."""
-        pasillos = Pasillo.objects.filter(idzona_id=pk)
-        return Response(PasilloListSerializer(pasillos, many=True).data)
-
-    @action(detail=True, methods=['post'], url_path='pasillos')
-    def create_pasillo(self, request, pk=None):
-        """
-        Crea un nuevo pasillo asignándolo automáticamente a la zona
-        especificada en la URL.
-        """
-        data = request.data.copy()
-        data['idzona'] = pk
-        serializer = PasilloSerializer(data=data)
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
-
-
-class PasilloViewSet(viewsets.ModelViewSet):
-    """
-    ViewSet para el modelo Pasillo.
-
-    Expone CRUD completo para pasillos.
-    Filtros:
-      - ?idzona=<uuid>: Filtra los pasillos de una zona específica.
-    Acciones personalizadas:
-      - PATCH /{pk}/estado/: Cambia el estado del pasillo.
-      - GET /{pk}/estantes/: Lista los estantes del pasillo.
-      - POST /{pk}/estantes/: Crea un nuevo estante dentro del pasillo.
-    """
-    queryset = Pasillo.objects.all()
-    serializer_class = PasilloSerializer
-
-    def get_serializer_class(self):
-        if self.action == 'list':
-            return PasilloListSerializer
-        return PasilloSerializer
-
-    def get_queryset(self):
-        qs = super().get_queryset()
-        idzona = self.request.query_params.get('idzona')
-        if idzona:
-            qs = qs.filter(idzona_id=idzona)
-        return qs
-
-    @action(detail=True, methods=['patch'], url_path='estado')
-    def toggle_estado(self, request, pk=None):
-        """
-        Cambia el campo 'estado' (booleano) del pasillo.
-        Si no se envía 'estado' en el body, alterna el valor actual.
-        """
-        obj = self.get_object()
-        obj.estado = request.data.get('estado', not obj.estado)
-        obj.save(update_fields=['estado'])
-        return Response({'estado': obj.estado})
-
-    @action(detail=True, methods=['get'], url_path='estantes')
-    def estantes(self, request, pk=None):
-        """Retorna todos los estantes que pertenecen a este pasillo."""
-        estantes = Estante.objects.filter(idpasillo_id=pk)
-        return Response(EstanteListSerializer(estantes, many=True).data)
-
-    @action(detail=True, methods=['post'], url_path='estantes')
-    def create_estante(self, request, pk=None):
-        """
-        Crea un nuevo estante asignándolo automáticamente al pasillo
-        especificado en la URL.
-        """
-        data = request.data.copy()
-        data['idpasillo'] = pk
-        serializer = EstanteSerializer(data=data)
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
 class EstanteViewSet(viewsets.ModelViewSet):
-    """
-    ViewSet para el modelo Estante.
-
-    Expone CRUD completo para estantes.
-    Filtros:
-      - ?idpasillo=<uuid>: Filtra los estantes de un pasillo específico.
-    Acciones personalizadas:
-      - PATCH /{pk}/estado/: Cambia el estado del estante.
-      - GET /{pk}/niveles/: Lista los niveles del estante.
-      - POST /{pk}/niveles/: Crea un nuevo nivel dentro del estante.
-    """
     queryset = Estante.objects.all()
     serializer_class = EstanteSerializer
 
@@ -160,54 +63,20 @@ class EstanteViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
-        idpasillo = self.request.query_params.get('idpasillo')
-        if idpasillo:
-            qs = qs.filter(idpasillo_id=idpasillo)
+        idzona = self.request.query_params.get('idzona')
+        if idzona:
+            qs = qs.filter(idzona_id=idzona)
         return qs
 
     @action(detail=True, methods=['patch'], url_path='estado')
     def toggle_estado(self, request, pk=None):
-        """
-        Cambia el campo 'estado' (booleano) del estante.
-        Si no se envía 'estado' en el body, alterna el valor actual.
-        """
         obj = self.get_object()
         obj.estado = request.data.get('estado', not obj.estado)
         obj.save(update_fields=['estado'])
         return Response({'estado': obj.estado})
 
-    @action(detail=True, methods=['get'], url_path='niveles')
-    def niveles(self, request, pk=None):
-        """Retorna todos los niveles que pertenecen a este estante."""
-        niveles = Nivel.objects.filter(idestante_id=pk)
-        return Response(NivelSerializer(niveles, many=True).data)
-
-    @action(detail=True, methods=['post'], url_path='niveles')
-    def create_nivel(self, request, pk=None):
-        """
-        Crea un nuevo nivel asignándolo automáticamente al estante
-        especificado en la URL.
-        """
-        data = request.data.copy()
-        data['idestante'] = pk
-        serializer = NivelSerializer(data=data)
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
-
 
 class NivelViewSet(viewsets.ModelViewSet):
-    """
-    ViewSet para el modelo Nivel.
-
-    Expone CRUD completo para niveles.
-    Filtros:
-      - ?idestante=<uuid>: Filtra los niveles de un estante específico.
-    Acciones personalizadas:
-      - PATCH /{pk}/estado/: Cambia el estado del nivel.
-      - GET /{pk}/ubicaciones/: Lista las ubicaciones del nivel.
-      - POST /{pk}/ubicaciones/: Crea una nueva ubicación dentro del nivel.
-    """
     queryset = Nivel.objects.all()
     serializer_class = NivelSerializer
 
@@ -220,47 +89,13 @@ class NivelViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['patch'], url_path='estado')
     def toggle_estado(self, request, pk=None):
-        """
-        Cambia el campo 'estado' (booleano) del nivel.
-        Si no se envía 'estado' en el body, alterna el valor actual.
-        """
         obj = self.get_object()
         obj.estado = request.data.get('estado', not obj.estado)
         obj.save(update_fields=['estado'])
         return Response({'estado': obj.estado})
 
-    @action(detail=True, methods=['get'], url_path='ubicaciones')
-    def ubicaciones(self, request, pk=None):
-        """Retorna todas las ubicaciones que pertenecen a este nivel."""
-        ubicaciones = Ubicacion.objects.filter(idnivel_id=pk)
-        return Response(UbicacionSerializer(ubicaciones, many=True).data)
-
-    @action(detail=True, methods=['post'], url_path='ubicaciones')
-    def create_ubicacion(self, request, pk=None):
-        """
-        Crea una nueva ubicación asignándola automáticamente al nivel
-        especificado en la URL.
-        """
-        data = request.data.copy()
-        data['idnivel'] = pk
-        serializer = UbicacionSerializer(data=data)
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
-
 
 class UbicacionViewSet(viewsets.ModelViewSet):
-    """
-    ViewSet para el modelo Ubicacion.
-
-    Expone CRUD completo para ubicaciones.
-    Filtros:
-      - ?idnivel=<uuid>: Filtra las ubicaciones de un nivel específico.
-    Acciones personalizadas:
-      - PATCH /{pk}/estado/: Cambia el estado (booleano) de la ubicación.
-      - PATCH /{pk}/estado-ubicacion/: Cambia el estado_ubicacion (con opciones
-        predefinidas como 'disponible', 'ocupado', 'reservado') de la ubicación.
-    """
     queryset = Ubicacion.objects.all()
     serializer_class = UbicacionSerializer
 
@@ -273,41 +108,13 @@ class UbicacionViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['patch'], url_path='estado')
     def toggle_estado(self, request, pk=None):
-        """
-        Cambia el campo 'estado' (booleano) de la ubicación.
-        Si no se envía 'estado' en el body, alterna el valor actual.
-        """
         obj = self.get_object()
         obj.estado = request.data.get('estado', not obj.estado)
         obj.save(update_fields=['estado'])
         return Response({'estado': obj.estado})
 
-    @action(detail=True, methods=['patch'], url_path='estado-ubicacion')
-    def cambiar_estado_ubicacion(self, request, pk=None):
-        """
-        Cambia el campo 'estado_ubicacion' (ej. 'disponible', 'ocupado', 'reservado').
-        Valida que el valor enviado sea una de las opciones definidas en el modelo.
-        """
-        obj = self.get_object()
-        nuevo_estado = request.data.get('estado_ubicacion')
-        if nuevo_estado not in dict(Ubicacion._meta.get_field('estado_ubicacion').choices):
-            return Response({'error': 'Estado inválido'}, status=status.HTTP_400_BAD_REQUEST)
-        obj.estado_ubicacion = nuevo_estado
-        obj.save(update_fields=['estado_ubicacion'])
-        return Response({'estado_ubicacion': obj.estado_ubicacion})
-
 
 class NodoViewSet(viewsets.ModelViewSet):
-    """
-    ViewSet para el modelo Nodo (nodos del grafo del almacén).
-
-    Expone CRUD completo para nodos del grafo de rutas.
-    Filtros:
-      - ?idalmacen=<uuid>: Filtra los nodos de un almacén específico.
-    Acciones personalizadas:
-      - PATCH /{pk}/estado/: Cambia el estado del nodo.
-      - GET /{pk}/conexiones/: Retorna las conexiones de entrada y salida del nodo.
-    """
     queryset = Nodo.objects.all()
     serializer_class = NodoSerializer
 
@@ -318,55 +125,25 @@ class NodoViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
-        idalmacen = self.request.query_params.get('idalmacen')
-        if idalmacen:
-            qs = qs.filter(idalmacen_id=idalmacen)
+        idzona = self.request.query_params.get('idzona')
+        if idzona:
+            qs = qs.filter(idzona_id=idzona)
         return qs
 
     @action(detail=True, methods=['patch'], url_path='estado')
     def toggle_estado(self, request, pk=None):
-        """
-        Cambia el campo 'estado' (booleano) del nodo.
-        Si no se envía 'estado' en el body, alterna el valor actual.
-        """
         obj = self.get_object()
         obj.estado = request.data.get('estado', not obj.estado)
         obj.save(update_fields=['estado'])
         return Response({'estado': obj.estado})
 
-    @action(detail=True, methods=['get'], url_path='conexiones')
-    def conexiones(self, request, pk=None):
-        """
-        Retorna las conexiones del nodo agrupadas en:
-          - 'salida': conexiones donde el nodo es el origen.
-          - 'entrada': conexiones donde el nodo es el destino.
-        """
-        salida = Conexion.objects.filter(idnodoorigen_id=pk)
-        entrada = Conexion.objects.filter(idnododestino_id=pk)
-        data = {
-            'salida': ConexionSerializer(salida, many=True).data,
-            'entrada': ConexionSerializer(entrada, many=True).data,
-        }
-        return Response(data)
-
 
 class ConexionViewSet(viewsets.ModelViewSet):
-    """
-    ViewSet para el modelo Conexion (aristas del grafo del almacén).
-
-    Expone CRUD completo para conexiones entre nodos.
-    Acciones personalizadas:
-      - PATCH /{pk}/estado/: Cambia el estado de la conexión.
-    """
     queryset = Conexion.objects.all()
     serializer_class = ConexionSerializer
 
     @action(detail=True, methods=['patch'], url_path='estado')
     def toggle_estado(self, request, pk=None):
-        """
-        Cambia el campo 'estado' (booleano) de la conexión.
-        Si no se envía 'estado' en el body, alterna el valor actual.
-        """
         obj = self.get_object()
         obj.estado = request.data.get('estado', not obj.estado)
         obj.save(update_fields=['estado'])
@@ -374,58 +151,79 @@ class ConexionViewSet(viewsets.ModelViewSet):
 
 
 class RutaViewSet(viewsets.ViewSet):
-    """
-    ViewSet para el cálculo de rutas (no vinculado a un modelo).
+    @action(detail=False, methods=['post'])
+    def batch_save(self, request):
+        """Guarda layout completo en una transacción."""
+        zonas_data = request.data.get('zonas', [])
+        estantes_data = request.data.get('estantes', [])
+        niveles_data = request.data.get('niveles', [])
+        ubicaciones_data = request.data.get('ubicaciones', [])
 
-    No tiene un modelo asociado. Sirve únicamente para exponer el algoritmo
-    de ruta más corta (Dijkstra) entre dos nodos del almacén.
+        try:
+            with transaction.atomic():
+                id_map = {}
 
-    Acciones:
-      - POST /: Calcula la ruta más corta enviando 'origen_id' y 'destino_id'
-        en el body de la solicitud.
-      - GET /: Calcula la ruta más corta recibiendo 'origen_id' y 'destino_id'
-        como query params.
-    """
+                for z in zonas_data:
+                    temp_id = z.get('_tempId')
+                    if z.get('idzona') and not str(z['idzona']).startswith('new-'):
+                        Zona.objects.filter(idzona=z['idzona']).update(**{k: v for k, v in z.items() if k not in ('_tempId', 'idzona')})
+                        real_id = z['idzona']
+                    else:
+                        serializer = ZonaSerializer(data={k: v for k, v in z.items() if k != '_tempId'})
+                        serializer.is_valid(raise_exception=True)
+                        real_id = str(serializer.save().idzona)
+                    if temp_id:
+                        id_map[temp_id] = real_id
+
+                for e in estantes_data:
+                    if e.get('idestante') and not str(e['idestante']).startswith('new-'):
+                        Estante.objects.filter(idestante=e['idestante']).update(**{k: v for k, v in e.items() if k not in ('_tempId', 'idestante')})
+                    else:
+                        data = {k: v for k, v in e.items() if k != '_tempId'}
+                        if data.get('idzona') and str(data['idzona']).startswith('new-'):
+                            data['idzona'] = id_map.get(data['idzona'])
+                        serializer = EstanteSerializer(data=data)
+                        serializer.is_valid(raise_exception=True)
+                        serializer.save()
+
+                for n in niveles_data:
+                    if n.get('idnivel') and not str(n['idnivel']).startswith('new-'):
+                        Nivel.objects.filter(idnivel=n['idnivel']).update(**{k: v for k, v in n.items() if k not in ('_tempId', 'idnivel')})
+                    else:
+                        serializer = NivelSerializer(data={k: v for k, v in n.items() if k != '_tempId'})
+                        serializer.is_valid(raise_exception=True)
+                        serializer.save()
+
+                for u in ubicaciones_data:
+                    if u.get('idubicacion') and not str(u['idubicacion']).startswith('new-'):
+                        Ubicacion.objects.filter(idubicacion=u['idubicacion']).update(**{k: v for k, v in u.items() if k not in ('_tempId', 'idubicacion')})
+                    else:
+                        serializer = UbicacionSerializer(data={k: v for k, v in u.items() if k != '_tempId'})
+                        serializer.is_valid(raise_exception=True)
+                        serializer.save()
+
+            return Response({'status': 'ok', 'id_map': id_map})
+        except Exception as e:
+            return Response({'error': str(e)}, status=400)
+
     def create(self, request):
-        """
-        Calcula la ruta más corta entre 'origen_id' y 'destino_id' recibidos
-        en el body de la solicitud POST.
-        Retorna la lista de nodos ordenados o un error 404 si no existe ruta.
-        """
         origen_id = request.data.get('origen_id')
         destino_id = request.data.get('destino_id')
-
         if not origen_id or not destino_id:
-            return Response(
-                {'error': 'origen_id y destino_id son obligatorios'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
+            return Response({'error': 'origen_id y destino_id requeridos'}, status=400)
+        from .dijkstra import shortest_path
         result = shortest_path(origen_id, destino_id)
-
         if 'error' in result:
-            return Response(result, status=status.HTTP_404_NOT_FOUND)
-
+            return Response(result, status=404)
         return Response(result)
 
     def list(self, request):
-        """
-        Calcula la ruta más corta entre 'origen_id' y 'destino_id' recibidos
-        como query params en la solicitud GET.
-        Retorna la lista de nodos ordenados o un error 404 si no existe ruta.
-        """
         origen_id = request.query_params.get('origen_id')
         destino_id = request.query_params.get('destino_id')
-
         if not origen_id or not destino_id:
-            return Response(
-                {'error': 'origen_id y destino_id son obligatorios como query params'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
+            return Response({'error': 'origen_id y destino_id requeridos como query params'}, status=400)
+        from .dijkstra import shortest_path
         result = shortest_path(origen_id, destino_id)
-
         if 'error' in result:
-            return Response(result, status=status.HTTP_404_NOT_FOUND)
-
+            return Response(result, status=404)
         return Response(result)

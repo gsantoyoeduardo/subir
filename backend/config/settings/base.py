@@ -44,8 +44,6 @@ LOCAL_APPS = [
     'apps.transferencia',
     'apps.dashboard',
     'apps.seed',
-    'apps.portal',
-    'apps.tenant',
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -58,7 +56,6 @@ MIDDLEWARE = [
     'src.infrastructure.middleware.csrf_middleware.DisableCSRFMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'src.infrastructure.middleware.tenant_middleware.TenantMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'

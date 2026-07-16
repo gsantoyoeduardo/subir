@@ -58,6 +58,12 @@ class SucursalViewSet(viewsets.ModelViewSet):
             qs = qs.filter(idempresa_id=idempresa)
         return qs
 
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
     @action(detail=True, methods=['patch'], url_path='estado')
     def toggle_estado(self, request, pk=None):
         sucursal = self.get_object()

@@ -24,12 +24,7 @@ class UsuarioViewSet(viewsets.ModelViewSet):
         return UsuarioSerializer
 
     def get_queryset(self):
-        idempresa = getattr(self.request.user, 'idempresa_id', None)
-        return UsuarioService.listar(idempresa=idempresa)
-
-    def perform_create(self, serializer):
-        idempresa = getattr(self.request.user, 'idempresa_id', None)
-        serializer.save(idempresa_id=idempresa)
+        return UsuarioService.listar()
 
     def perform_destroy(self, instance):
         instance.delete()
@@ -82,12 +77,7 @@ class RolViewSet(viewsets.ModelViewSet):
         return RolSerializer
 
     def get_queryset(self):
-        idempresa = getattr(self.request.user, 'idempresa_id', None)
-        return RolService.listar(idempresa=idempresa)
-
-    def perform_create(self, serializer):
-        idempresa = getattr(self.request.user, 'idempresa_id', None)
-        serializer.save(idempresa_id=idempresa)
+        return RolService.listar()
 
     def perform_destroy(self, instance):
         instance.delete()
@@ -126,10 +116,9 @@ class SesionUsuarioViewSet(viewsets.ModelViewSet):
     serializer_class = SesionUsuarioSerializer
 
     def get_queryset(self):
-        idempresa = getattr(self.request.user, 'idempresa_id', None)
         activa = self.request.query_params.get('activa')
         activa_bool = activa.lower() in ('true', '1') if activa else None
-        return sesion_repo.get_all(idempresa=idempresa, activa=activa_bool)
+        return sesion_repo.get_all(activa=activa_bool)
 
     def perform_destroy(self, instance):
         instance.activa = False

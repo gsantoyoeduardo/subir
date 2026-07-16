@@ -66,7 +66,7 @@ export default function RutasPage() {
 
   // Carga la lista de almacenes al montar el componente
   useEffect(() => {
-    almacenService.list().then(({ data }) => setAlmacenes(data.results)).catch(() => {})
+    almacenService.list().then(({ data }) => setAlmacenes(data.results ?? [])).catch(() => {})
   }, [])
 
   // Al cambiar el almacén seleccionado, carga su layout (zonas, nodos, conexiones)
@@ -79,9 +79,9 @@ export default function RutasPage() {
       nodoService.list(selectedAlmacen),
       conexionService.list(),
     ]).then(([zRes, nRes, cRes]) => {
-      setZonas(zRes.data.results)
-      setNodos(nRes.data.results)
-      setConexiones(cRes.data.results)
+      setZonas(zRes.data.results ?? [])
+      setNodos(nRes.data.results ?? [])
+      setConexiones(cRes.data.results ?? [])
     }).catch(() => {}).finally(() => setLoading(false))
   }, [selectedAlmacen])
 
@@ -108,7 +108,7 @@ export default function RutasPage() {
   }
 
   // Conjunto de IDs de nodos que forman parte de la ruta calculada, para resaltarlos en el canvas
-  const rutaIds = new Set(rutaResult?.ruta.map((n) => n.idnodo) || [])
+  const rutaIds = new Set(rutaResult?.ruta?.map((n) => n.idnodo) || [])
 
   return (
     <div>
@@ -122,21 +122,21 @@ export default function RutasPage() {
             <select value={selectedAlmacen} onChange={(e) => { setSelectedAlmacen(e.target.value); setRutaResult(null); setError('') }}
               className="w-full px-3 py-2 border rounded-lg">
               <option value="">Seleccionar</option>
-              {almacenes.map((a) => <option key={a.idalmacen} value={a.idalmacen}>{a.nombre}</option>)}
+              {(almacenes ?? []).map((a) => <option key={a.idalmacen} value={a.idalmacen}>{a.nombre}</option>)}
             </select>
           </div>
           <div>
             <label className="block text-sm font-medium mb-1">Nodo Origen</label>
             <select value={origenId} onChange={(e) => setOrigenId(e.target.value)} className="w-full px-3 py-2 border rounded-lg" disabled={!selectedAlmacen}>
               <option value="">Seleccionar</option>
-              {nodosFiltrados.map((n) => <option key={n.idnodo} value={n.idnodo}>{n.nombre}</option>)}
+              {(nodosFiltrados ?? []).map((n) => <option key={n.idnodo} value={n.idnodo}>{n.nombre}</option>)}
             </select>
           </div>
           <div>
             <label className="block text-sm font-medium mb-1">Nodo Destino</label>
             <select value={destinoId} onChange={(e) => setDestinoId(e.target.value)} className="w-full px-3 py-2 border rounded-lg" disabled={!selectedAlmacen}>
               <option value="">Seleccionar</option>
-              {nodosFiltrados.map((n) => <option key={n.idnodo} value={n.idnodo}>{n.nombre}</option>)}
+              {(nodosFiltrados ?? []).map((n) => <option key={n.idnodo} value={n.idnodo}>{n.nombre}</option>)}
             </select>
           </div>
           <button onClick={handleCalcularRuta} disabled={!origenId || !destinoId || loading}
@@ -156,11 +156,11 @@ export default function RutasPage() {
           <span className="mx-2 text-gray-400">|</span>
           <span className="text-gray-600">Nodos visitados: {rutaResult.nodos_visitados}</span>
           <div className="mt-2 flex flex-wrap gap-2">
-            {rutaResult.ruta.map((n, i) => (
+            {(rutaResult?.ruta ?? []).map((n, i) => (
               <span key={n.idnodo} className="inline-flex items-center gap-1 text-xs bg-blue-50 text-blue-700 px-2 py-1 rounded">
                 <span className="font-bold">{i + 1}.</span> {n.nombre}
                 <span className="text-blue-400">({n.distancia_acumulada}m)</span>
-                {i < rutaResult.ruta.length - 1 && <span className="text-gray-400 ml-1">→</span>}
+                {i < (rutaResult?.ruta?.length ?? 0) - 1 && <span className="text-gray-400 ml-1">→</span>}
               </span>
             ))}
           </div>
@@ -174,7 +174,7 @@ export default function RutasPage() {
           <Stage width={size.width} height={size.height}>
             <Layer>
               {/* Renderiza zonas como rectángulos coloreados según su tipo */}
-              {zonas.map((zona) => (
+              {(zonas ?? []).map((zona) => (
                 <Rect
                   key={zona.idzona}
                   x={zona.x * escala} y={zona.y * escala}
@@ -185,13 +185,14 @@ export default function RutasPage() {
               ))}
 
               {/* Renderiza conexiones entre nodos; las que pertenecen a la ruta se pintan azul grueso */}
-              {conexiones.filter((c) => {
+              {(conexiones ?? []).filter((c) => {
                 const from = nodos.find((n) => n.idnodo === c.idnodoorigen)
                 const to = nodos.find((n) => n.idnodo === c.idnododestino)
                 return from && to && from.idalmacen === selectedAlmacen && to.idalmacen === selectedAlmacen
               }).map((conex) => {
-                const origen = nodos.find((n) => n.idnodo === conex.idnodoorigen)!
-                const destino = nodos.find((n) => n.idnodo === conex.idnododestino)!
+                const origen = nodos.find((n) => n.idnodo === conex.idnodoorigen)
+                const destino = nodos.find((n) => n.idnodo === conex.idnododestino)
+                if (!origen || !destino) return null
                 const isInRoute = rutaIds.has(conex.idnodoorigen) && rutaIds.has(conex.idnododestino)
                 return (
                   <Line
@@ -206,7 +207,7 @@ export default function RutasPage() {
               })}
 
               {/* Renderiza nodos como círculos; los de la ruta, origen y destino tienen tamaño y color especiales */}
-              {nodosFiltrados.map((nodo) => {
+              {(nodosFiltrados ?? []).map((nodo) => {
                 const isInRoute = rutaIds.has(nodo.idnodo)
                 const isStart = nodo.idnodo === origenId
                 const isEnd = nodo.idnodo === destinoId

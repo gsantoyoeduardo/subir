@@ -2,9 +2,9 @@ import pytest
 from rest_framework import status
 
 
-class TestPortalAuth:
-    def test_login_success(self, api_client, admin_sistema):
-        response = api_client.post('/portal/auth/', {
+class TestAuth:
+    def test_login_success(self, api_client, admin_user):
+        response = api_client.post('/auth/login/', {
             'usuario': 'admin',
             'password': 'admin1234',
         }, format='json')
@@ -14,68 +14,33 @@ class TestPortalAuth:
         assert 'user' in response.data
 
     def test_login_wrong_password(self, api_client):
-        response = api_client.post('/portal/auth/', {
+        response = api_client.post('/auth/login/', {
             'usuario': 'admin',
             'password': 'wrong',
         }, format='json')
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
     def test_login_missing_fields(self, api_client):
-        response = api_client.post('/portal/auth/', {
+        response = api_client.post('/auth/login/', {
             'usuario': 'admin',
         }, format='json')
         assert response.status_code == status.HTTP_400_BAD_REQUEST
 
-    def test_logout(self, api_client, portal_auth_headers):
+    def test_logout(self, api_client, auth_headers):
         from rest_framework_simplejwt.tokens import RefreshToken
         from src.infrastructure.models.seguridad_model import Usuario
         admin = Usuario.objects.get(usuario='admin')
         refresh = RefreshToken.for_user(admin)
-        response = api_client.post('/portal/auth/logout/', {
+        response = api_client.post('/auth/logout/', {
             'refresh': str(refresh),
-        }, format='json', **portal_auth_headers)
+        }, format='json', **auth_headers)
         assert response.status_code == status.HTTP_200_OK
-
-
-class TestTenantAuth:
-    def test_login_success(self, api_client, admin_empresa, empresa):
-        response = api_client.post('/tenant/auth/', {
-            'ruc': '20123456789',
-            'usuario': 'admin_emp',
-            'password': 'test1234',
-        }, format='json')
-        assert response.status_code == status.HTTP_200_OK
-        assert 'access' in response.data
-        assert 'refresh' in response.data
-        assert 'user' in response.data
-
-    def test_login_wrong_ruc(self, api_client):
-        response = api_client.post('/tenant/auth/', {
-            'ruc': '00000000000',
-            'usuario': 'admin_emp',
-            'password': 'test1234',
-        }, format='json')
-        assert response.status_code == status.HTTP_401_UNAUTHORIZED
-
-    def test_login_wrong_empresa_user(self, api_client, admin_sistema):
-        response = api_client.post('/tenant/auth/', {
-            'ruc': '20123456789',
-            'usuario': 'admin',
-            'password': 'admin1234',
-        }, format='json')
-        assert response.status_code == status.HTTP_401_UNAUTHORIZED
-
-    def test_login_missing_fields(self, api_client):
-        response = api_client.post('/tenant/auth/', {
-            'usuario': 'admin_emp',
-        }, format='json')
-        assert response.status_code == status.HTTP_400_BAD_REQUEST
 
 
 class TestAuthRefresh:
-    def test_token_refresh(self, api_client, admin_sistema):
+    def test_token_refresh(self, api_client, admin_user):
         from rest_framework_simplejwt.tokens import RefreshToken
-        refresh = RefreshToken.for_user(admin_sistema)
+        refresh = RefreshToken.for_user(admin_user)
         response = api_client.post('/auth/refresh/', {
             'refresh': str(refresh),
         }, format='json')
@@ -84,10 +49,10 @@ class TestAuthRefresh:
 
 
 class TestUnauthenticatedAccess:
-    def test_tenant_endpoint_requires_auth(self, api_client):
-        response = api_client.get('/tenant/auth/me/')
+    def test_auth_me_requires_auth(self, api_client):
+        response = api_client.get('/auth/me/')
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
-    def test_portal_endpoint_requires_auth(self, api_client):
-        response = api_client.get('/portal/auth/me/')
+    def test_api_requires_auth(self, api_client):
+        response = api_client.get('/api/usuarios/')
         assert response.status_code == status.HTTP_401_UNAUTHORIZED

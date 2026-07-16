@@ -1,9 +1,4 @@
-﻿/**
- * Store de autenticaci\u00f3n (Zustand).
- * Gestiona el estado global de autenticaci\u00f3n del usuario: datos del usuario,
- * tokens de acceso/refresh, y tenant activo. Persiste en localStorage.
- */
-import { create } from 'zustand'
+﻿import { create } from 'zustand'
 
 interface User {
   idusuario: string
@@ -17,32 +12,25 @@ interface User {
 interface AuthState {
   user: User | null
   isAuthenticated: boolean
-  tenantId: string | null
-  setAuth: (user: User, accessToken: string, refreshToken: string, tenantId: string) => void
+  setAuth: (user: User, accessToken: string, refreshToken: string) => void
   logout: () => void
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
-  // Inicializa el estado desde localStorage (persistencia)
   user: JSON.parse(localStorage.getItem('user') || 'null'),
   isAuthenticated: !!localStorage.getItem('access_token'),
-  tenantId: localStorage.getItem('tenant_id'),
 
-  // Almacena credenciales y datos del usuario en localStorage y estado
-  setAuth: (user, accessToken, refreshToken, tenantId) => {
+  setAuth: (user, accessToken, refreshToken) => {
     localStorage.setItem('access_token', accessToken)
     localStorage.setItem('refresh_token', refreshToken)
     localStorage.setItem('user', JSON.stringify(user))
-    localStorage.setItem('tenant_id', tenantId)
-    set({ user, isAuthenticated: true, tenantId })
+    set({ user, isAuthenticated: true })
   },
 
-  // Elimina credenciales y datos del usuario, revierte el estado
   logout: () => {
     localStorage.removeItem('access_token')
     localStorage.removeItem('refresh_token')
     localStorage.removeItem('user')
-    localStorage.removeItem('tenant_id')
-    set({ user: null, isAuthenticated: false, tenantId: null })
+    set({ user: null, isAuthenticated: false })
   },
 }))

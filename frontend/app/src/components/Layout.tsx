@@ -1,14 +1,7 @@
-﻿/**
- * Componente de Layout principal de la aplicaci\u00f3n.
- * Renderiza un sidebar de navegaci\u00f3n con grupos de men\u00fa, un header superior
- * con informaci\u00f3n del usuario y bot\u00f3n de cierre de sesi\u00f3n, y un \u00e1rea
- * de contenido donde se renderizan las rutas hijas mediante <Outlet />.
- */
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
 
-// Grupos de navegaci\u00f3n del men\u00fa lateral con sus rutas e iconos SVG
 const gruposMenu = [
   {
     label: 'Principal',
@@ -17,13 +10,13 @@ const gruposMenu = [
     ],
   },
   {
-    label: 'Configuraci\u00f3n',
+    label: 'Configuración',
     items: [
-      { label: 'Empresas', path: '/empresas', icon: BuildingIcon },
       { label: 'Sucursales', path: '/sucursales', icon: StoreIcon },
       { label: 'Almacenes', path: '/almacenes', icon: WarehouseIcon },
       { label: 'Usuarios', path: '/usuarios', icon: UsersIcon },
       { label: 'Roles', path: '/roles', icon: ShieldIcon },
+      { label: 'Permisos', path: '/permisos', icon: KeyIcon },
     ],
   },
   {
@@ -39,7 +32,6 @@ const gruposMenu = [
   },
 ]
 
-// Obtiene las iniciales del nombre del usuario (m\u00e1ximo 2 caracteres)
 function getInitials(nombre: string): string {
   return nombre
     .split(' ')
@@ -55,122 +47,122 @@ export default function Layout() {
   const location = useLocation()
   const user = useAuthStore((state) => state.user)
   const logout = useAuthStore((state) => state.logout)
-  const userName = user ? ${user.nombres}  : 'Usuario'
+  const userName = user ? `${user.nombres} ${user.apellidos}` : 'Usuario'
   const initials = getInitials(user?.nombres || 'U')
-  // Determina si el usuario es admin_sistema (ve la secci\u00f3n Empresas)
-  const esAdminSistema = user?.tipo_usuario === 'admin_sistema'
-
-  // Filtra los items del men\u00fa seg\u00fan el tipo de usuario
-  const menuFiltrado = gruposMenu.map((grupo) => ({
-    ...grupo,
-    items: grupo.items.filter((item) => {
-      if (item.path === '/empresas' && !esAdminSistema) return false
-      return true
-    }),
-  }))
-
-  // Determina la etiqueta de la p\u00e1gina actual para mostrar en el header
-  const paginaActual = gruposMenu
-    .flatMap((g) => g.items)
-    .find((item) => location.pathname === item.path || location.pathname.startsWith(item.path + '/'))
-    ?.label || 'SIPRO WMS'
 
   return (
-    <div className="flex h-screen bg-gray-50">
-      {/* Overlay para cerrar sidebar en m\u00f3vil */}
+    <div className="relative h-screen bg-gradient-to-br from-slate-100 via-blue-50 to-slate-100 overflow-hidden">
       {mobileOpen && (
-        <div className="fixed inset-0 bg-black/50 z-20 lg:hidden" onClick={() => setMobileOpen(false)} />
+        <div 
+          className="fixed inset-0 bg-black/50 z-40 lg:hidden backdrop-blur-sm" 
+          onClick={() => setMobileOpen(false)} 
+        />
       )}
 
-      {/* Sidebar de navegaci\u00f3n */}
-      <aside
-        className={ixed lg:static inset-y-0 left-0 z-30 bg-slate-900 text-white flex flex-col w-72 transition-transform duration-300
-          }
-      >
-        {/* Logo */}
-        <div className="flex items-center justify-center h-20 px-6 border-b border-slate-700/50">
-          <img src="/logoborde.png" alt="SIPRO" className="h-12" />
+      <header className="
+        fixed top-4 left-4 right-4 z-50
+        h-[75px] 
+        bg-gradient-to-r from-blue-600 via-blue-500 to-blue-600
+        backdrop-blur-xl
+        border border-blue-400/30
+        rounded-2xl
+        flex items-center justify-between px-6
+        shadow-[0_8px_32px_rgba(59,130,246,0.3),inset_0_-1px_0_rgba(255,255,255,0.2)]
+      ">
+        {/* Sección izquierda: Usuario */}
+        <div className="flex items-center gap-3 flex-1">
+          <button
+            onClick={() => setMobileOpen(true)}
+            className="lg:hidden text-white/90 hover:text-white p-2 rounded-lg hover:bg-white/10 transition-colors"
+          >
+            <MenuHamburguesa />
+          </button>
+          <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-sm border border-white/30 flex items-center justify-center text-sm font-bold text-white shadow-lg">
+            {initials}
+          </div>
+          <div className="hidden md:flex flex-col">
+            <span className="text-sm font-semibold text-white">{userName}</span>
+            <span className="text-xs text-white/80">{user?.correo}</span>
+          </div>
         </div>
+        
+        {/* Sección central: Logo */}
+        <div className="absolute left-1/2 -translate-x-1/2">
+          <img src="/logoborde.png" alt="SIPRO" className="h-10 w-auto" />
+        </div>
+        
+        {/* Sección derecha: Cerrar sesión */}
+        <div className="flex items-center justify-end flex-1">
+          <button
+            onClick={() => logout()}
+            className="
+              flex items-center gap-2 px-4 py-2 
+              text-sm font-medium text-white/90 
+              hover:text-white 
+              transition-all duration-200 
+              rounded-xl 
+              hover:bg-white/10
+              active:scale-95
+            "
+          >
+            <LogoutIcon />
+            <span className="hidden sm:inline">Cerrar Sesión</span>
+          </button>
+        </div>
+      </header>
 
-        {/* Men\u00fa de navegaci\u00f3n con grupos e items */}
-        <nav className="flex-1 py-6 px-3 overflow-y-auto space-y-6">
-          {menuFiltrado.map((grupo) => (
-            <div key={grupo.label}>
-              <p className="px-4 mb-2 text-[10px] font-semibold uppercase tracking-widest text-slate-500">
-                {grupo.label}
-              </p>
-              <div className="space-y-0.5">
-                {grupo.items.map((item) => {
-                  const isActive = location.pathname === item.path
-                    || (item.path !== '/' && location.pathname.startsWith(item.path + '/'))
-                  return (
-                    <button
-                      key={item.path}
-                      onClick={() => {
-                        navigate(item.path)
-                        setMobileOpen(false)
-                      }}
-                      className={w-full flex items-center gap-3 px-4 py-2.5 text-sm rounded-lg transition-all duration-200 group
-                        }
-                    >
-                      <span className={w-5 h-5 flex-shrink-0 }>
-                        <item.icon />
-                      </span>
-                      <span className="font-medium truncate">{item.label}</span>
-                      {isActive && (
-                        <span className="ml-auto w-1.5 h-1.5 rounded-full bg-blue-400" />
-                      )}
-                    </button>
-                  )
-                })}
+      <div className="flex h-full pt-[100px]">
+        <aside className={`
+          fixed lg:static inset-y-0 left-0 z-40 
+          w-64 mt-4 mb-4 ml-4
+          bg-white/70 backdrop-blur-xl
+          border border-white/40
+          rounded-2xl
+          flex flex-col
+          transition-transform duration-300 ease-in-out
+          shadow-[0_8px_32px_rgba(0,0,0,0.08),0_2px_8px_rgba(0,0,0,0.04)]
+          ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
+        `}>
+          <nav className="flex-1 py-6 px-3 space-y-6 overflow-y-auto">
+            {gruposMenu.map((grupo) => (
+              <div key={grupo.label}>
+                <p className="px-3 mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  {grupo.label}
+                </p>
+                <div className="space-y-1">
+                  {grupo.items.map((item) => {
+                    const isActive = location.pathname === item.path
+                      || (item.path !== '/' && location.pathname.startsWith(item.path + '/'))
+                    return (
+                      <button
+                        key={item.path}
+                        onClick={() => {
+                          navigate(item.path)
+                          setMobileOpen(false)
+                        }}
+                        className={`
+                          w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded-xl 
+                          transition-all duration-200 group relative
+                          ${isActive 
+                            ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-md shadow-blue-500/30' 
+                            : 'text-slate-600 hover:bg-white/60 hover:text-slate-900'
+                          }
+                        `}
+                      >
+                        <span className={`w-5 h-5 flex-shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`}>
+                          <item.icon />
+                        </span>
+                        <span className="font-medium truncate">{item.label}</span>
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
-            </div>
-          ))}
-        </nav>
+            ))}
+          </nav>
+        </aside>
 
-        {/* Secci\u00f3n inferior con datos del usuario */}
-        <div className="border-t border-slate-700/50 p-4">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full bg-blue-600 flex items-center justify-center text-sm font-bold text-white flex-shrink-0">
-              {initials}
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-slate-200 truncate">{userName}</p>
-              <p className="text-xs text-slate-500 truncate">{user?.correo}</p>
-            </div>
-          </div>
-        </div>
-      </aside>
-
-      {/* \u00c1rea principal de contenido */}
-      <div className="flex-1 flex flex-col overflow-hidden">
-        {/* Header superior con t\u00edtulo de p\u00e1gina y opciones de usuario */}
-        <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-4 lg:px-6 flex-shrink-0">
-          <div className="flex items-center gap-4">
-            {/* Bot\u00f3n de men\u00fa hamburguesa para m\u00f3vil */}
-            <button
-              onClick={() => setMobileOpen(true)}
-              className="lg:hidden text-gray-500 hover:text-gray-700"
-            >
-              <MenuHamburguesa />
-            </button>
-            <h2 className="text-lg font-semibold text-gray-800">{paginaActual}</h2>
-          </div>
-          <div className="flex items-center gap-4">
-            <span className="text-sm text-gray-500 hidden sm:block">{userName}</span>
-            {/* Bot\u00f3n de cierre de sesi\u00f3n */}
-            <button
-              onClick={() => logout()}
-              className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-red-600 font-medium transition-colors"
-            >
-              <LogoutIcon />
-              <span className="hidden sm:inline">Salir</span>
-            </button>
-          </div>
-        </header>
-
-        {/* Contenido de la p\u00e1gina (rutas hijas) */}
-        <main className="flex-1 overflow-y-auto p-4 lg:p-6">
+        <main className="flex-1 overflow-y-auto p-6">
           <Outlet />
         </main>
       </div>
@@ -178,7 +170,6 @@ export default function Layout() {
   )
 }
 
-/* SVG Icons */
 function DashboardIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -186,21 +177,6 @@ function DashboardIcon() {
       <rect x="14" y="3" width="7" height="7" rx="1" />
       <rect x="3" y="14" width="7" height="7" rx="1" />
       <rect x="14" y="14" width="7" height="7" rx="1" />
-    </svg>
-  )
-}
-
-function BuildingIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="4" y="2" width="16" height="20" rx="2" />
-      <line x1="9" y1="6" x2="9" y2="6.01" />
-      <line x1="15" y1="6" x2="15" y2="6.01" />
-      <line x1="9" y1="10" x2="9" y2="10.01" />
-      <line x1="15" y1="10" x2="15" y2="10.01" />
-      <line x1="9" y1="14" x2="9" y2="14.01" />
-      <line x1="15" y1="14" x2="15" y2="14.01" />
-      <path d="M9 18h6v4H9z" />
     </svg>
   )
 }
@@ -306,6 +282,14 @@ function TruckIcon() {
       <polygon points="16 8 20 8 23 11 23 16 16 16 16 8" />
       <circle cx="5.5" cy="18.5" r="2.5" />
       <circle cx="18.5" cy="18.5" r="2.5" />
+    </svg>
+  )
+}
+
+function KeyIcon() {
+  return (
+    <svg className="w-5 h-5" viewBox="0 0 20 20" fill="currentColor">
+      <path fillRule="evenodd" d="M18 8a6 6 0 01-7.743 5.743L10 14l-1 1-1 1H6v2H2v-4l4.257-4.257A6 6 0 1118 8zm-6-4a1 1 0 100 2 2 2 0 012 2 1 1 0 102 0 4 4 0 00-4-4z" clipRule="evenodd" />
     </svg>
   )
 }

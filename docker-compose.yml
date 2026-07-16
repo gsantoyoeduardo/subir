@@ -53,7 +53,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request, sys; r = urllib.request.urlopen('http://localhost:8000/portal/auth/', data=b'{}', timeout=5); sys.exit(0 if r.status in (200,400,401,405) else 1)"]
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/admin/', timeout=5)\" || exit 1"]
       interval: 15s
       timeout: 10s
       retries: 5
@@ -64,16 +64,6 @@ services:
       - ./backend/static:/app/static
     entrypoint: ["/usr/local/bin/entrypoint.sh"]
     command: python manage.py runserver 0.0.0.0:8000
-
-  portal:
-    build:
-      context: .
-      dockerfile: infra/docker/portal.Dockerfile
-    container_name: sipro-portal
-    ports:
-      - "8081:80"
-    depends_on:
-      - backend
 
   app:
     build:

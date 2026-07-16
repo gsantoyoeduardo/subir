@@ -1,6 +1,6 @@
 ﻿/**
  * Componente ConfirmDialog.
- * Di\u00e1logo de confirmaci\u00f3n construido sobre Modal, utilizado para
+ * Diálogo de confirmación construido sobre Modal, utilizado para
  * acciones destructivas (eliminar, desactivar, etc.). Muestra un mensaje
  * y botones de Cancelar / Confirmar con variante de color (danger o primary).
  */
@@ -29,9 +29,9 @@ export default function ConfirmDialog({
 }: ConfirmDialogProps) {
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={title} size="sm">
-      {/* Mensaje de confirmaci\u00f3n */}
+      {/* Mensaje de confirmación */}
       <p className="text-sm text-gray-600 mb-6">{message}</p>
-      {/* Botones de acci\u00f3n */}
+      {/* Botones de acción */}
       <div className="flex justify-end gap-3">
         <button
           onClick={onClose}
@@ -43,7 +43,7 @@ export default function ConfirmDialog({
         <button
           onClick={onConfirm}
           disabled={isLoading}
-          className={px-4 py-2 text-sm rounded-lg text-white disabled:opacity-50 flex items-center gap-2 }
+          className={`px-4 py-2 text-sm rounded-lg text-white disabled:opacity-50 flex items-center gap-2 ${confirmVariant === 'danger' ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'}`}
         >
           {/* Spinner durante la carga */}
           {isLoading && (

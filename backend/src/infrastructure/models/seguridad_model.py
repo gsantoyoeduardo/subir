@@ -61,7 +61,7 @@ class Usuario(AuditableBaseModel, AbstractBaseUser, PermissionsMixin):
     ]
 
     idusuario = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    idempresa = models.ForeignKey('empresa.Empresa', on_delete=models.CASCADE, null=True, blank=True, db_column='idempresa')
+    idsucursal = models.ForeignKey('empresa.Sucursal', on_delete=models.CASCADE, null=True, blank=True, db_column='idsucursal')
     tipo_usuario = models.CharField(max_length=20, choices=TIPO_USUARIO_CHOICES, default='operador')
     nombres = models.CharField(max_length=100)
     apellidos = models.CharField(max_length=100)

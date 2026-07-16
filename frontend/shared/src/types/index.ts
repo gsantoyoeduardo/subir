@@ -404,9 +404,15 @@ export interface DetalleTransferenciaItem {
 
 export interface DashboardKPI {
   entidades: {
-    empresas: number; sucursales: number; almacenes: number; usuarios: number
+    sucursales: number; almacenes: number; usuarios: number
     productos: number; zonas: number; nodos: number
   }
+  empresa?: {
+    idempresa: string; razonsocial: string; nombrecomercial: string; ruc: string
+    correo: string; direccion: string | null; estado: boolean
+  }
+  sucursales?: Array<Record<string, unknown>>
+  almacenes?: Array<Record<string, unknown>>
   inventario: { stock_items: number; stock_total: number; productos_bajo_stock: number }
   picking: { ordenes_hoy: number; ordenes_pendientes: number; ordenes_en_proceso: number; ordenes_completadas_hoy: number; ordenes_mes: number }
   transferencias: { pendientes: number; en_transito: number; transferencias_mes: number }

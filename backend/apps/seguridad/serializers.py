@@ -33,7 +33,7 @@ class UsuarioSerializer(serializers.ModelSerializer):
 class UsuarioListSerializer(serializers.ModelSerializer):
     class Meta:
         model = Usuario
-        fields = ['idusuario', 'nombres', 'apellidos', 'correo', 'usuario', 'telefono', 'estado', 'ultimologin', 'fechacreacion']
+        fields = ['idusuario', 'idsucursal', 'nombres', 'apellidos', 'correo', 'usuario', 'telefono', 'estado', 'ultimologin', 'fechacreacion']
 
 
 class RolSerializer(serializers.ModelSerializer):
@@ -44,7 +44,9 @@ class RolSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
     def get_permisos(self, obj):
-        return list(obj.rolpermiso_set.values_list('idpermiso_id', flat=True))
+        return PermisoSerializer(
+            Permiso.objects.filter(rolpermiso__idrol=obj), many=True
+        ).data
 
 
 class RolDetalleSerializer(serializers.ModelSerializer):

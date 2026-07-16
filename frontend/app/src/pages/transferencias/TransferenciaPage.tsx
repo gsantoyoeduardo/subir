@@ -66,7 +66,7 @@ export default function TransferenciaPage() {
         almacenService.list(),
         productoService.list(),
       ])
-      setItems(tRes.data.results); setAlmacenes(aRes.data.results); setProductos(pRes.data.results)
+      setItems(tRes.data.results ?? []); setAlmacenes(aRes.data.results ?? []); setProductos(pRes.data.results ?? [])
     } catch {
       addToast('error', 'Error al cargar datos')
     } finally { setLoading(false) }
@@ -80,11 +80,11 @@ export default function TransferenciaPage() {
   // Validación del formulario principal: origen, destino (distintos), número
   const validateForm = (): boolean => {
     const errors: FieldError = {}
-    errors['idalmacen_origen'] = validateRequired(form.idalmacen_origen, 'Almac\u00e9n origen')
-    errors['idalmacen_destino'] = validateRequired(form.idalmacen_destino, 'Almac\u00e9n destino')
-    errors['numero_transferencia'] = validateRequired(form.numero_transferencia, 'N\u00famero transferencia')
+    errors['idalmacen_origen'] = validateRequired(form.idalmacen_origen, 'Almacén origen')
+    errors['idalmacen_destino'] = validateRequired(form.idalmacen_destino, 'Almacén destino')
+    errors['numero_transferencia'] = validateRequired(form.numero_transferencia, 'Número transferencia')
     if (form.idalmacen_origen && form.idalmacen_destino) {
-      errors['idalmacen_origen'] = validateNotEqual(form.idalmacen_origen, form.idalmacen_destino, 'Almac\u00e9n origen', 'Almac\u00e9n destino')
+      errors['idalmacen_origen'] = validateNotEqual(form.idalmacen_origen, form.idalmacen_destino, 'Almacén origen', 'Almacén destino')
     }
     setFieldErrors(errors)
     return !Object.values(errors).some(Boolean)
@@ -113,7 +113,7 @@ export default function TransferenciaPage() {
       else if (action === 'recibir') await transferenciaService.recibir(tr.idtransferencia)
       else if (action === 'rechazar') await transferenciaService.rechazar(tr.idtransferencia)
     },
-    { successMessage: 'Acci\u00f3n ejecutada', onSuccess: () => { setConfirmAction(null); fetchData() } }
+    { successMessage: 'Acción ejecutada', onSuccess: () => { setConfirmAction(null); fetchData() } }
   )
 
   // Abre el modal de detalles y carga los productos asociados a la transferencia
@@ -121,7 +121,7 @@ export default function TransferenciaPage() {
     setSelectedTr(tr)
     try {
       const { data } = await transferenciaService.getDetalles(tr.idtransferencia)
-      setDetalles(data)
+      setDetalles(data ?? [])
     } catch {
       addToast('error', 'Error al cargar detalles')
       setDetalles([])
@@ -197,32 +197,32 @@ export default function TransferenciaPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium mb-1">Almac\u00e9n Origen *</label>
+              <label className="block text-sm font-medium mb-1">Almacén Origen</label>
               <select
                 value={form.idalmacen_origen}
                 onChange={(e) => { setForm({ ...form, idalmacen_origen: e.target.value }); setFieldErrors(prev => ({ ...prev, idalmacen_origen: undefined })) }}
                 className={`w-full px-3 py-2 border rounded-lg ${ic('idalmacen_origen', fieldErrors)}`}
               >
                 <option value="">Seleccionar</option>
-                {almacenes.map((a) => <option key={a.idalmacen} value={a.idalmacen}>{a.nombre}</option>)}
+                {(almacenes ?? []).map((a) => <option key={a.idalmacen} value={a.idalmacen}>{a.nombre}</option>)}
               </select>
               {fieldErrors.idalmacen_origen && <p className="text-red-500 text-xs mt-1">{fieldErrors.idalmacen_origen}</p>}
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Almac\u00e9n Destino *</label>
+              <label className="block text-sm font-medium mb-1">Almacén Destino</label>
               <select
                 value={form.idalmacen_destino}
                 onChange={(e) => { setForm({ ...form, idalmacen_destino: e.target.value }); setFieldErrors(prev => ({ ...prev, idalmacen_destino: undefined })) }}
                 className={`w-full px-3 py-2 border rounded-lg ${ic('idalmacen_destino', fieldErrors)}`}
               >
                 <option value="">Seleccionar</option>
-                {almacenes.map((a) => <option key={a.idalmacen} value={a.idalmacen}>{a.nombre}</option>)}
+                {(almacenes ?? []).map((a) => <option key={a.idalmacen} value={a.idalmacen}>{a.nombre}</option>)}
               </select>
               {fieldErrors.idalmacen_destino && <p className="text-red-500 text-xs mt-1">{fieldErrors.idalmacen_destino}</p>}
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">N\u00famero Transferencia *</label>
+            <label className="block text-sm font-medium mb-1">Número Transferencia</label>
             <input
               type="text"
               value={form.numero_transferencia}
@@ -250,11 +250,11 @@ export default function TransferenciaPage() {
           </div>
 
           {/* Lista de productos/detalles de la transferencia */}
-          {detalles.map((det) => (
+          {(detalles ?? []).map((det) => (
             <div key={det.iddetalletransferencia} className="border rounded-lg p-3 flex justify-between items-center">
               <div>
                 <p className="font-medium text-sm">{det.producto_codigo} — {det.producto_nombre}</p>
-                <p className="text-xs text-gray-500">Lote: {det.lote_numero || '\u2014'}</p>
+                <p className="text-xs text-gray-500">Lote: {det.lote_numero || '—'}</p>
               </div>
               <span className="font-bold text-sm">{det.cantidad}</span>
             </div>
@@ -271,7 +271,7 @@ export default function TransferenciaPage() {
                   className={`px-3 py-2 border rounded-lg text-sm ${ic('idproducto', detalleFieldErrors)}`}
                 >
                   <option value="">Producto</option>
-                  {productos.map((p) => <option key={p.idproducto} value={p.idproducto}>{p.nombre}</option>)}
+                  {(productos ?? []).map((p) => <option key={p.idproducto} value={p.idproducto}>{p.nombre}</option>)}
                 </select>
                 <input type="text" value={detalleForm.idlote} onChange={(e) => setDetalleForm({ ...detalleForm, idlote: e.target.value })} placeholder="ID Lote" className="px-3 py-2 border rounded-lg text-sm" />
                 <div className="flex gap-1">
@@ -307,7 +307,7 @@ export default function TransferenciaPage() {
           onClose={() => setConfirmAction(null)}
           onConfirm={handleConfirmAction}
           title="Enviar Transferencia"
-          message={`\u00bfConfirma enviar la transferencia ${confirmAction.tr.numero_transferencia}?`}
+          message={`¿Confirma enviar la transferencia ${confirmAction.tr.numero_transferencia}?`}
           confirmLabel="Enviar"
           isLoading={confirmLoading}
         />
@@ -320,7 +320,7 @@ export default function TransferenciaPage() {
           onClose={() => setConfirmAction(null)}
           onConfirm={handleConfirmAction}
           title="Recibir Transferencia"
-          message={`\u00bfConfirma recibir la transferencia ${confirmAction.tr.numero_transferencia}?`}
+          message={`¿Confirma recibir la transferencia ${confirmAction.tr.numero_transferencia}?`}
           confirmLabel="Recibir"
           isLoading={confirmLoading}
         />
@@ -333,7 +333,7 @@ export default function TransferenciaPage() {
           onClose={() => setConfirmAction(null)}
           onConfirm={handleConfirmAction}
           title="Rechazar Transferencia"
-          message={`\u00bfConfirma rechazar la transferencia ${confirmAction.tr.numero_transferencia}?`}
+          message={`¿Confirma rechazar la transferencia ${confirmAction.tr.numero_transferencia}?`}
           confirmLabel="Rechazar"
           confirmVariant="danger"
           isLoading={confirmLoading}

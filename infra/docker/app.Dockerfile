@@ -7,6 +7,7 @@ RUN npm ci
 
 COPY frontend/app/ ./
 COPY frontend/shared/ ../shared/
+COPY frontend/public/ ./public/
 RUN npm run build
 
 FROM nginx:alpine

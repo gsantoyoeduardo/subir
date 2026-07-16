@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Zona, Pasillo, Estante, Nivel, Ubicacion, Nodo, Conexion
+from .models import Zona, Estante, Nivel, Ubicacion, Nodo, Conexion
 
 
 class NivelSerializer(serializers.ModelSerializer):
@@ -27,48 +27,41 @@ class EstanteListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Estante
-        fields = ['idestante', 'idpasillo', 'nombre', 'codigo', 'x', 'y', 'ancho', 'alto', 'lado', 'cantidadniveles', 'estado', 'niveles_count']
+        fields = ['idestante', 'idzona', 'nombre', 'codigo', 'x', 'y', 'ancho', 'alto', 'lado', 'cantidadniveles', 'estado', 'niveles_count']
 
     def get_niveles_count(self, obj):
         return obj.nivel_set.count()
 
 
-class PasilloSerializer(serializers.ModelSerializer):
+class ZonaSerializer(serializers.ModelSerializer):
+    hijos = serializers.SerializerMethodField()
     estantes = EstanteListSerializer(source='estante_set', many=True, read_only=True)
-
-    class Meta:
-        model = Pasillo
-        fields = '__all__'
-
-
-class PasilloListSerializer(serializers.ModelSerializer):
     estantes_count = serializers.SerializerMethodField()
 
     class Meta:
-        model = Pasillo
-        fields = ['idpasillo', 'idzona', 'nombre', 'codigo', 'x', 'y', 'ancho', 'largo', 'orientacion', 'estado', 'estantes_count']
+        model = Zona
+        fields = '__all__'
+
+    def get_hijos(self, obj):
+        hijos = Zona.objects.filter(idpadre=obj, estado=True)
+        return ZonaSerializer(hijos, many=True).data if hijos.exists() else []
 
     def get_estantes_count(self, obj):
         return obj.estante_set.count()
 
 
-class ZonaSerializer(serializers.ModelSerializer):
-    pasillos = PasilloListSerializer(source='pasillo_set', many=True, read_only=True)
+class ZonaTreeSerializer(serializers.ModelSerializer):
+    """Serializador recursivo para construir el árbol completo."""
+    children = serializers.SerializerMethodField()
+    estantes = EstanteListSerializer(source='estante_set', many=True, read_only=True)
 
     class Meta:
         model = Zona
-        fields = '__all__'
+        fields = ['idzona', 'idpadre', 'idsucursal', 'idalmacen', 'tipo', 'nombre', 'codigo', 'x', 'y', 'ancho', 'alto', 'color', 'estado', 'estantes', 'children']
 
-
-class ZonaListSerializer(serializers.ModelSerializer):
-    pasillos_count = serializers.SerializerMethodField()
-
-    class Meta:
-        model = Zona
-        fields = ['idzona', 'idalmacen', 'nombre', 'codigo', 'tipo', 'x', 'y', 'ancho', 'alto', 'color', 'estado', 'pasillos_count']
-
-    def get_pasillos_count(self, obj):
-        return obj.pasillo_set.count()
+    def get_children(self, obj):
+        children = Zona.objects.filter(idpadre=obj, estado=True).order_by('nombre')
+        return ZonaTreeSerializer(children, many=True).data if children.exists() else []
 
 
 class NodoSerializer(serializers.ModelSerializer):
@@ -82,7 +75,7 @@ class NodoListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Nodo
-        fields = ['idnodo', 'idalmacen', 'nombre', 'tipo', 'coordenada_x', 'coordenada_y', 'idubicacion', 'estado', 'conexiones_count']
+        fields = ['idnodo', 'idzona', 'nombre', 'tipo', 'coordenada_x', 'coordenada_y', 'idubicacion', 'estado', 'conexiones_count']
 
     def get_conexiones_count(self, obj):
         return obj.conexiones_salida.count() + obj.conexiones_entrada.count()

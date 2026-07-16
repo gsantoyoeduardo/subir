@@ -2,8 +2,7 @@
 
 Proporciona acceso a datos (CRUD + consultas específicas) para las
 entidades del módulo de seguridad: **Usuario**, **Rol**, **Permiso**,
-**UsuarioRol**, **RolPermiso** y **SesionUsuario**, todas bajo el esquema
-del tenant (o ``public`` para usuarios del portal).
+**UsuarioRol**, **RolPermiso** y **SesionUsuario**.
 """
 
 import uuid
@@ -12,12 +11,9 @@ from src.infrastructure.models.seguridad_model import Usuario, Rol, Permiso, Usu
 class UsuarioRepository:
     """Repositorio para la entidad Usuario (credenciales y datos personales)."""
 
-    def get_all(self, idempresa: uuid.UUID | None = None):
-        """Retorna todos los usuarios, filtrados por empresa si se indica."""
-        qs = Usuario.objects.all()
-        if idempresa:
-            qs = qs.filter(idempresa_id=idempresa)
-        return qs
+    def get_all(self):
+        """Retorna todos los usuarios."""
+        return Usuario.objects.all()
 
     def get_by_id(self, idusuario: uuid.UUID):
         """Obtiene un usuario por su UUID."""
@@ -88,12 +84,9 @@ class UsuarioRepository:
 class RolRepository:
     """Repositorio para la entidad Rol (agrupación de permisos)."""
 
-    def get_all(self, idempresa: uuid.UUID | None = None):
-        """Retorna todos los roles, filtrados por empresa si se indica."""
-        qs = Rol.objects.all()
-        if idempresa:
-            qs = qs.filter(idempresa_id=idempresa)
-        return qs
+    def get_all(self):
+        """Retorna todos los roles."""
+        return Rol.objects.all()
 
     def get_by_id(self, idrol: uuid.UUID):
         """Obtiene un rol por su UUID."""
@@ -152,14 +145,12 @@ class PermisoRepository:
 class SesionRepository:
     """Repositorio para la entidad SesionUsuario (sesiones JWT activas)."""
 
-    def get_all(self, idempresa: uuid.UUID | None = None, activa: bool | None = None):
-        """Retorna todas las sesiones, filtradas por empresa y/o estado activo.
+    def get_all(self, activa: bool | None = None):
+        """Retorna todas las sesiones, filtradas por estado activo.
 
         Utiliza ``select_related`` para optimizar la relación con Usuario.
         """
         qs = SesionUsuario.objects.select_related('idusuario')
-        if idempresa:
-            qs = qs.filter(idusuario__idempresa_id=idempresa)
         if activa is not None:
             qs = qs.filter(activa=activa)
         return qs

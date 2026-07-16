@@ -1,8 +1,8 @@
 ﻿/**
- * Componente gen\u00e9rico DataTable.
+ * Componente genérico DataTable.
  * Renderiza una tabla HTML con soporte para columnas personalizadas,
- * renderizaci\u00f3n personalizada de celdas, acciones por fila,
- * estado de carga y mensaje de vac\u00edo.
+ * renderización personalizada de celdas, acciones por fila,
+ * estado de carga y mensaje de vacío.
  */
 interface Column<T> {
   key: string
@@ -37,7 +37,7 @@ export default function DataTable<T>({
   }
 
   // Muestra mensaje cuando no hay datos
-  if (data.length === 0) {
+  if (!data || data.length === 0) {
     return (
       <div className="text-center py-12 text-gray-500">{emptyMessage}</div>
     )
@@ -49,7 +49,7 @@ export default function DataTable<T>({
         {/* Cabecera de la tabla con los nombres de columna */}
         <thead className="bg-gray-50">
           <tr>
-            {columns.map((col) => (
+            {(columns ?? []).map((col) => (
               <th
                 key={col.key}
                 className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
@@ -66,13 +66,13 @@ export default function DataTable<T>({
         </thead>
         {/* Cuerpo de la tabla con los datos */}
         <tbody className="bg-white divide-y divide-gray-200">
-          {data.map((item, idx) => (
+          {(data ?? []).map((item, idx) => (
             <tr
               key={idx}
-              className={hover:bg-gray-50 }
+              className="hover:bg-gray-50 cursor-pointer"
               onClick={() => onRowClick?.(item)}
             >
-              {columns.map((col) => (
+              {(columns ?? []).map((col) => (
                 <td key={col.key} className="px-4 py-3 text-sm text-gray-700">
                   {col.render ? col.render(item) : String((item as Record<string, unknown>)[col.key] ?? '')}
                 </td>

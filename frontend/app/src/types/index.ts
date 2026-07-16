@@ -1,7 +1,7 @@
 export interface Usuario {
   idusuario: string
-  idempresa: string | null
-  tipo_usuario: 'admin_sistema' | 'admin_empresa' | 'operador'
+  idsucursal: string | null
+  tipo_usuario: 'admin_empresa' | 'operador'
   nombres: string
   apellidos: string
   correo: string
@@ -98,52 +98,40 @@ export interface ApiListResponse<T> {
 
 export interface Zona {
   idzona: string
-  idalmacen: string
+  idpadre: string | null
+  idsucursal: string | null
+  idalmacen: string | null
   nombre: string
   codigo: string
-  tipo: 'recepcion' | 'almacenamiento' | 'despacho' | 'picking' | 'devoluciones'
+  tipo: 'sucursal' | 'almacen' | 'recepcion' | 'almacenamiento' | 'despacho' | 'picking' | 'devoluciones' | 'camino' | 'estante_area'
   x: number
   y: number
   ancho: number
   alto: number
   color: string | null
   estado: boolean
-  pasillos?: PasilloSummary[]
-  pasillos_count?: number
 }
 
-export interface PasilloSummary {
-  idpasillo: string
+export interface Estante {
+  idestante: string
   idzona: string
   nombre: string
   codigo: string
   x: number
   y: number
   ancho: number
-  largo: number
-  orientacion: string
+  alto: number
+  profundidad: number
+  lado: string
+  cantidadniveles: number
   estado: boolean
-  estantes_count?: number
-}
-
-export interface Pasillo {
-  idpasillo: string
-  idzona: string
-  nombre: string
-  codigo: string
-  x: number
-  y: number
-  ancho: number
-  largo: number
-  orientacion: 'horizontal' | 'vertical'
-  estado: boolean
-  estantes?: EstanteSummary[]
-  estantes_count?: number
+  niveles?: Nivel[]
+  niveles_count?: number
 }
 
 export interface EstanteSummary {
   idestante: string
-  idpasillo: string
+  idzona: string
   nombre: string
   codigo: string
   x: number
@@ -158,7 +146,7 @@ export interface EstanteSummary {
 
 export interface Estante {
   idestante: string
-  idpasillo: string
+  idzona: string
   nombre: string
   codigo: string
   x: number
@@ -196,7 +184,7 @@ export interface Ubicacion {
 
 export interface Nodo {
   idnodo: string
-  idalmacen: string
+  idzona: string
   nombre: string
   tipo: 'entrada' | 'salida' | 'esquina' | 'interseccion' | 'punto_recogida'
   coordenada_x: number

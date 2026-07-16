@@ -12,10 +12,6 @@ api.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
-  const tenant = localStorage.getItem('tenant_id')
-  if (tenant) {
-    config.headers['X-Tenant-ID'] = tenant
-  }
   return config
 })
 
@@ -64,7 +60,6 @@ api.interceptors.response.use(
         localStorage.removeItem('access_token')
         localStorage.removeItem('refresh_token')
         localStorage.removeItem('user')
-        localStorage.removeItem('tenant_id')
         window.location.href = '/login'
         return Promise.reject(refreshError)
       } finally {

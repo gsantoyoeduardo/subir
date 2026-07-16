@@ -11,22 +11,15 @@ from src.application.inventario.picking_service import PickingService
 
 
 class CategoriaViewSet(viewsets.ModelViewSet):
-    queryset = Categoria.objects.none()
+    queryset = Categoria.objects.all()
     serializer_class = CategoriaSerializer
 
     def get_queryset(self):
-        idempresa = getattr(self.request.user, 'idempresa_id', None)
         qs = Categoria.objects.all()
-        if idempresa:
-            qs = qs.filter(idempresa_id=idempresa)
         raiz = self.request.query_params.get('raiz')
         if raiz == 'true':
             qs = qs.filter(idcategoriapadre__isnull=True)
         return qs
-
-    def perform_create(self, serializer):
-        idempresa = getattr(self.request.user, 'idempresa_id', None)
-        serializer.save(idempresa_id=idempresa)
 
     @action(detail=True, methods=['patch'], url_path='estado')
     def toggle_estado(self, request, pk=None):
@@ -47,7 +40,7 @@ class CategoriaViewSet(viewsets.ModelViewSet):
 
 
 class ProductoViewSet(viewsets.ModelViewSet):
-    queryset = Producto.objects.none()
+    queryset = Producto.objects.select_related('idcategoria').all()
     serializer_class = ProductoSerializer
 
     def get_serializer_class(self):
@@ -56,10 +49,7 @@ class ProductoViewSet(viewsets.ModelViewSet):
         return ProductoSerializer
 
     def get_queryset(self):
-        idempresa = getattr(self.request.user, 'idempresa_id', None)
         qs = Producto.objects.select_related('idcategoria')
-        if idempresa:
-            qs = qs.filter(idcategoria__idempresa_id=idempresa)
         idcategoria = self.request.query_params.get('idcategoria')
         if idcategoria:
             qs = qs.filter(idcategoria_id=idcategoria)
@@ -92,14 +82,11 @@ class ProductoViewSet(viewsets.ModelViewSet):
 
 
 class LoteViewSet(viewsets.ModelViewSet):
-    queryset = Lote.objects.none()
+    queryset = Lote.objects.select_related('idproducto__idcategoria').all()
     serializer_class = LoteSerializer
 
     def get_queryset(self):
-        idempresa = getattr(self.request.user, 'idempresa_id', None)
         qs = Lote.objects.select_related('idproducto__idcategoria')
-        if idempresa:
-            qs = qs.filter(idproducto__idcategoria__idempresa_id=idempresa)
         idproducto = self.request.query_params.get('idproducto')
         if idproducto:
             qs = qs.filter(idproducto_id=idproducto)
@@ -114,14 +101,11 @@ class LoteViewSet(viewsets.ModelViewSet):
 
 
 class InventarioViewSet(viewsets.ModelViewSet):
-    queryset = Inventario.objects.none()
+    queryset = Inventario.objects.select_related('idproducto__idcategoria', 'idubicacion__idnivel__idestante__idpasillo__idzona__idalmacen__idsucursal').all()
     serializer_class = InventarioSerializer
 
     def get_queryset(self):
-        idempresa = getattr(self.request.user, 'idempresa_id', None)
         qs = Inventario.objects.select_related('idproducto__idcategoria', 'idubicacion__idnivel__idestante__idpasillo__idzona__idalmacen__idsucursal')
-        if idempresa:
-            qs = qs.filter(idproducto__idcategoria__idempresa_id=idempresa)
         idproducto = self.request.query_params.get('idproducto')
         if idproducto:
             qs = qs.filter(idproducto_id=idproducto)
@@ -163,14 +147,11 @@ class InventarioViewSet(viewsets.ModelViewSet):
 
 
 class KardexViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = Kardex.objects.none()
+    queryset = Kardex.objects.select_related('idproducto__idcategoria').order_by('-fecha_movimiento')
     serializer_class = KardexSerializer
 
     def get_queryset(self):
-        idempresa = getattr(self.request.user, 'idempresa_id', None)
         qs = Kardex.objects.select_related('idproducto__idcategoria').order_by('-fecha_movimiento')
-        if idempresa:
-            qs = qs.filter(idproducto__idcategoria__idempresa_id=idempresa)
         idproducto = self.request.query_params.get('idproducto')
         if idproducto:
             qs = qs.filter(idproducto_id=idproducto)
