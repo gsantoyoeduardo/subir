@@ -1,5 +1,9 @@
 ﻿import api from './axios'
-import type { Zona, Estante, Nivel, Ubicacion, Nodo, Conexion, RutaResult, ApiListResponse } from '../types'
+import type { TipoZona, Zona, Estante, Nivel, Ubicacion, Nodo, Conexion, NodoRuta, AristaRuta, RutaResult, ApiListResponse } from '../types'
+
+export const tipoZonaService = {
+  list: () => api.get<ApiListResponse<TipoZona>>('/api/tipos-zona/'),
+}
 
 export const zonaService = {
   list: (params?: { idpadre?: string; tipo?: string; idsucursal?: string; idalmacen?: string }) =>
@@ -7,6 +11,7 @@ export const zonaService = {
   get: (id: string) => api.get<Zona>(`/api/zonas/${id}/`),
   create: (data: Record<string, unknown>) => api.post<Zona>('/api/zonas/', data),
   update: (id: string, data: Record<string, unknown>) => api.put<Zona>(`/api/zonas/${id}/`, data),
+  partialUpdate: (id: string, data: Record<string, unknown>) => api.patch<Zona>(`/api/zonas/${id}/`, data),
   remove: (id: string) => api.delete(`/api/zonas/${id}/`),
   toggleEstado: (id: string) => api.post(`/api/zonas/${id}/estado/`),
   getArbol: (idsucursal: string) => api.get(`/api/zonas/arbol/`, { params: { idsucursal } }),
@@ -20,7 +25,7 @@ export const estanteService = {
   remove: (id: string) => api.delete(`/api/estantes/${id}/`),
   toggleEstado: (id: string) => api.post(`/api/estantes/${id}/estado/`),
   getNiveles: (id: string) => api.get<Nivel[]>(`/api/estantes/${id}/niveles/`),
-  createNivel: (id: string, data: Record<string, unknown>) => api.post<Nivel>(`/api/estantes/${id}/niveles/`, data),
+  createNivel: (data: Record<string, unknown>) => api.post<Nivel>(`/api/niveles/`, data),
 }
 
 export const nivelService = {
@@ -67,4 +72,21 @@ export const layoutService = {
 export const rutaService = {
   calcular: (origen_id: string, destino_id: string) =>
     api.post<RutaResult>('/api/rutas/', { origen_id, destino_id }),
+}
+
+export const nodoRutaService = {
+  list: (idsucursal?: string) => api.get<ApiListResponse<NodoRuta>>('/api/nodos-ruta/', { params: idsucursal ? { idsucursal } : {} }),
+  get: (id: string) => api.get<NodoRuta>(`/api/nodos-ruta/${id}/`),
+  create: (data: Record<string, unknown>) => api.post<NodoRuta>('/api/nodos-ruta/', data),
+  update: (id: string, data: Record<string, unknown>) => api.put<NodoRuta>(`/api/nodos-ruta/${id}/`, data),
+  remove: (id: string) => api.delete(`/api/nodos-ruta/${id}/`),
+  generar: (idsucursal: string) => api.post('/api/nodos-ruta/generar/', { idsucursal }),
+}
+
+export const aristaRutaService = {
+  list: () => api.get<ApiListResponse<AristaRuta>>('/api/aristas-ruta/'),
+  get: (id: string) => api.get<AristaRuta>(`/api/aristas-ruta/${id}/`),
+  create: (data: Record<string, unknown>) => api.post<AristaRuta>('/api/aristas-ruta/', data),
+  update: (id: string, data: Record<string, unknown>) => api.put<AristaRuta>(`/api/aristas-ruta/${id}/`, data),
+  remove: (id: string) => api.delete(`/api/aristas-ruta/${id}/`),
 }

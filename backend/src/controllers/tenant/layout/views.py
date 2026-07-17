@@ -1,15 +1,23 @@
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from src.infrastructure.models.layout_model import Zona, Estante, Nivel, Ubicacion, Nodo, Conexion
+from src.infrastructure.models.layout_model import TipoZona, Zona, Estante, Nivel, Ubicacion, Nodo, Conexion, NodoRuta, AristaRuta
 from src.infrastructure.serializers.layout_serializer import (
+    TipoZonaSerializer,
     ZonaSerializer, ZonaListSerializer,
     EstanteSerializer, EstanteListSerializer,
     NivelSerializer, UbicacionSerializer,
     NodoSerializer, NodoListSerializer,
     ConexionSerializer,
+    NodoRutaSerializer, AristaRutaSerializer,
 )
 from src.application.layout.layout_service import RutaService
+from apps.layout.services import generar_grafo_rutas
+
+
+class TipoZonaViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = TipoZona.objects.all()
+    serializer_class = TipoZonaSerializer
 
 
 class ZonaViewSet(viewsets.ModelViewSet):
@@ -131,6 +139,48 @@ class NodoViewSet(viewsets.ModelViewSet):
 class ConexionViewSet(viewsets.ModelViewSet):
     queryset = Conexion.objects.all()
     serializer_class = ConexionSerializer
+
+    @action(detail=True, methods=['patch'], url_path='estado')
+    def toggle_estado(self, request, pk=None):
+        obj = self.get_object()
+        obj.estado = request.data.get('estado', not obj.estado)
+        obj.save(update_fields=['estado'])
+        return Response({'estado': obj.estado})
+
+
+class NodoRutaViewSet(viewsets.ModelViewSet):
+    queryset = NodoRuta.objects.all()
+    serializer_class = NodoRutaSerializer
+
+    def get_queryset(self):
+        qs = NodoRuta.objects.all()
+        idsucursal = self.request.query_params.get('idsucursal')
+        if idsucursal:
+            qs = qs.filter(idsucursal_id=idsucursal)
+        return qs
+
+    @action(detail=False, methods=['post'], url_path='generar')
+    def generar(self, request):
+        idsucursal = request.data.get('idsucursal')
+        if not idsucursal:
+            return Response({'error': 'idsucursal es requerido'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            result = generar_grafo_rutas(idsucursal)
+            return Response(result)
+        except Exception as e:
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    @action(detail=True, methods=['patch'], url_path='estado')
+    def toggle_estado(self, request, pk=None):
+        obj = self.get_object()
+        obj.estado = request.data.get('estado', not obj.estado)
+        obj.save(update_fields=['estado'])
+        return Response({'estado': obj.estado})
+
+
+class AristaRutaViewSet(viewsets.ModelViewSet):
+    queryset = AristaRuta.objects.all()
+    serializer_class = AristaRutaSerializer
 
     @action(detail=True, methods=['patch'], url_path='estado')
     def toggle_estado(self, request, pk=None):

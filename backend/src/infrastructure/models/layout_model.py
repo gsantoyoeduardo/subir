@@ -10,6 +10,24 @@ from django.db import models
 from src.infrastructure.models.base_model import AuditableBaseModel
 
 
+class TipoZona(models.Model):
+    idtipozona = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    nombre = models.CharField(max_length=50)
+    codigo = models.CharField(max_length=20, unique=True)
+    descripcion = models.TextField(null=True, blank=True)
+    color = models.CharField(max_length=7, default='#3b82f6')
+    requiere_almacen = models.BooleanField(default=False)
+
+    class Meta:
+        app_label = 'layout'
+        db_table = 'tipozona'
+        verbose_name = 'Tipo de Zona'
+        verbose_name_plural = 'Tipos de Zona'
+
+    def __str__(self):
+        return self.nombre
+
+
 class Zona(AuditableBaseModel):
     """Representa cualquier área física dentro del layout.
     
@@ -40,6 +58,7 @@ class Zona(AuditableBaseModel):
     ancho = models.IntegerField(default=100)
     alto = models.IntegerField(default=100)
     color = models.CharField(max_length=7, null=True, blank=True)
+    perimetro = models.JSONField(null=True, blank=True)
 
     class Meta:
         app_label = 'layout'
@@ -68,6 +87,7 @@ class Estante(AuditableBaseModel):
     profundidad = models.IntegerField(default=20)
     lado = models.CharField(max_length=10, choices=[('izquierda', 'Izquierda'), ('derecha', 'Derecha')], default='derecha')
     cantidadniveles = models.IntegerField(default=3)
+    perimetro = models.JSONField(null=True, blank=True)
 
     class Meta:
         app_label = 'layout'
@@ -174,3 +194,44 @@ class Conexion(AuditableBaseModel):
 
     def __str__(self):
         return f"{self.idnodoorigen.nombre} → {self.idnododestino.nombre} ({self.distancia}m)"
+
+
+class NodoRuta(AuditableBaseModel):
+    """Nodo en el grafo de rutas para picking. Se coloca en puntos de acceso de estantes o manualmente."""
+    TIPO_CHOICES = [
+        ('acceso_estante', 'Acceso a Estante'),
+        ('manual', 'Manual'),
+    ]
+    idnodo = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    idsucursal = models.ForeignKey('empresa.Sucursal', on_delete=models.CASCADE, db_column='idsucursal')
+    idestante = models.ForeignKey(Estante, on_delete=models.CASCADE, null=True, blank=True, db_column='idestante')
+    x = models.IntegerField()
+    y = models.IntegerField()
+    tipo = models.CharField(max_length=20, choices=TIPO_CHOICES, default='acceso_estante')
+
+    class Meta:
+        app_label = 'layout'
+        db_table = 'nodo_ruta'
+        verbose_name = 'Nodo de Ruta'
+        verbose_name_plural = 'Nodos de Ruta'
+
+    def __str__(self):
+        return f"NodoRuta {self.tipo} [{self.x}, {self.y}]"
+
+
+class AristaRuta(AuditableBaseModel):
+    """Arista que conecta dos nodos de ruta. Representa un tramo transitable."""
+    idarista = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    idnodo_origen = models.ForeignKey(NodoRuta, on_delete=models.CASCADE, related_name='aristas_salientes', db_column='idnodo_origen')
+    idnodo_destino = models.ForeignKey(NodoRuta, on_delete=models.CASCADE, related_name='aristas_entrantes', db_column='idnodo_destino')
+    peso = models.FloatField()
+
+    class Meta:
+        app_label = 'layout'
+        db_table = 'arista_ruta'
+        verbose_name = 'Arista de Ruta'
+        verbose_name_plural = 'Aristas de Ruta'
+        unique_together = ('idnodo_origen', 'idnodo_destino')
+
+    def __str__(self):
+        return f"Arista {self.idnodo_origen_id} → {self.idnodo_destino_id} ({self.peso})"

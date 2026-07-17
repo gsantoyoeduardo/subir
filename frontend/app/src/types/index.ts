@@ -96,6 +96,15 @@ export interface ApiListResponse<T> {
   results: T[]
 }
 
+export interface TipoZona {
+  idtipozona: string
+  nombre: string
+  codigo: string
+  descripcion: string | null
+  color: string
+  requiere_almacen: boolean
+}
+
 export interface Zona {
   idzona: string
   idpadre: string | null
@@ -109,7 +118,23 @@ export interface Zona {
   ancho: number
   alto: number
   color: string | null
+  perimetro: Perimetro | null
   estado: boolean
+}
+
+export interface Puerta {
+  aristaindex: number
+  offset: number
+  ancho: number
+  color: string
+}
+
+export interface Perimetro {
+  puntos: number[][]
+  color: string
+  grosor: number
+  color_relleno?: string
+  puertas?: Puerta[]
 }
 
 export interface Estante {
@@ -124,6 +149,7 @@ export interface Estante {
   profundidad: number
   lado: string
   cantidadniveles: number
+  perimetro: Perimetro | null
   estado: boolean
   niveles?: Nivel[]
   niveles_count?: number
@@ -156,6 +182,7 @@ export interface Estante {
   profundidad: number
   lado: 'izquierda' | 'derecha'
   cantidadniveles: number
+  perimetro: Perimetro | null
   estado: boolean
   niveles?: Nivel[]
   niveles_count?: number
@@ -204,6 +231,24 @@ export interface Conexion {
   estado: boolean
   origen_nombre?: string
   destino_nombre?: string
+}
+
+export interface NodoRuta {
+  idnodo: string
+  idsucursal: string
+  idestante: string | null
+  x: number
+  y: number
+  tipo: 'acceso_estante' | 'manual'
+  estado: boolean
+}
+
+export interface AristaRuta {
+  idarista: string
+  idnodo_origen: string
+  idnodo_destino: string
+  peso: number
+  estado: boolean
 }
 
 export interface RutaResult {

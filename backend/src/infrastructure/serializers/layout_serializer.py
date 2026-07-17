@@ -1,5 +1,11 @@
 from rest_framework import serializers
-from src.infrastructure.models.layout_model import Zona, Estante, Nivel, Ubicacion, Nodo, Conexion
+from src.infrastructure.models.layout_model import TipoZona, Zona, Estante, Nivel, Ubicacion, Nodo, Conexion, NodoRuta, AristaRuta
+
+
+class TipoZonaSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = TipoZona
+        fields = '__all__'
 
 
 class NivelSerializer(serializers.ModelSerializer):
@@ -27,7 +33,7 @@ class EstanteListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Estante
-        fields = ['idestante', 'idzona', 'nombre', 'codigo', 'x', 'y', 'ancho', 'alto', 'lado', 'cantidadniveles', 'estado', 'niveles_count']
+        fields = ['idestante', 'idzona', 'nombre', 'codigo', 'x', 'y', 'ancho', 'alto', 'lado', 'perimetro', 'cantidadniveles', 'estado', 'niveles_count']
 
     def get_niveles_count(self, obj):
         return obj.nivel_set.count()
@@ -42,7 +48,7 @@ class ZonaSerializer(serializers.ModelSerializer):
 class ZonaListSerializer(serializers.ModelSerializer):
     class Meta:
         model = Zona
-        fields = ['idzona', 'idpadre', 'idsucursal', 'idalmacen', 'tipo', 'nombre', 'codigo', 'x', 'y', 'ancho', 'alto', 'color', 'estado']
+        fields = ['idzona', 'idpadre', 'idsucursal', 'idalmacen', 'tipo', 'nombre', 'codigo', 'x', 'y', 'ancho', 'alto', 'color', 'perimetro', 'estado']
 
 
 class NodoSerializer(serializers.ModelSerializer):
@@ -68,4 +74,16 @@ class ConexionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Conexion
+        fields = '__all__'
+
+
+class NodoRutaSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = NodoRuta
+        fields = '__all__'
+
+
+class AristaRutaSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AristaRuta
         fields = '__all__'
