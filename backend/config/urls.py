@@ -4,9 +4,9 @@ from rest_framework_simplejwt.views import TokenRefreshView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('portal/', include('src.controllers.portal.urls')),
-    path('tenant/', include('src.controllers.tenant.urls')),
+    path('auth/login/', include('src.controllers.seguridad.auth_urls')),
     path('auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    path('api/', include('src.controllers.api_urls')),
 ]
 
 try:

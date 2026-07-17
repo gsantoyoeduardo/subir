@@ -1,0 +1,15 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: infra/docker/app.dev.Dockerfile
+    ports:
+      - "8081:5173"
+    volumes:
+      - ./frontend/app/src:/app/src
+      - ./frontend/app/public:/app/public
+      - ./frontend/app/index.html:/app/index.html
+      - ./frontend/shared:/shared
+    command: npm run dev
+    environment:
+      - VITE_PROXY_TARGET=http://backend:8000
