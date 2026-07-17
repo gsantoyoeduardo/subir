@@ -6,6 +6,7 @@ from src.controllers.tenant.layout.views import (
     NivelViewSet, UbicacionViewSet,
     NodoViewSet, ConexionViewSet,
     NodoRutaViewSet, AristaRutaViewSet,
+    CaminoViewSet,
 )
 
 router = DefaultRouter()
@@ -18,6 +19,7 @@ router.register(r'nodos', NodoViewSet)
 router.register(r'conexiones', ConexionViewSet)
 router.register(r'nodos-ruta', NodoRutaViewSet)
 router.register(r'aristas-ruta', AristaRutaViewSet)
+router.register(r'caminos', CaminoViewSet)
 
 urlpatterns = [
     path('', include(router.urls)),

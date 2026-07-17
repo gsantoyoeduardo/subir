@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { sucursalService, almacenService } from '../../api/empresa'
-import { tipoZonaService, zonaService, estanteService, ubicacionService, nodoRutaService, aristaRutaService } from '../../api/layout'
-import type { Sucursal, Zona, TipoZona, Estante, Nivel, Ubicacion, NodoRuta, AristaRuta } from '../../types'
+import { tipoZonaService, zonaService, estanteService, ubicacionService, nodoRutaService, aristaRutaService, caminoService } from '../../api/layout'
+import type { Sucursal, Zona, TipoZona, Estante, Nivel, Ubicacion, NodoRuta, AristaRuta, Camino } from '../../types'
 import type { Almacen } from '../../types'
+import { useToastStore } from '../../store/toastStore'
 
 type Direction = 'right' | 'left' | 'up' | 'down'
 
@@ -207,6 +208,14 @@ export default function InfraestructuraPage() {
   const [nodosRuta, setNodosRuta] = useState<NodoRuta[]>([])
   const [aristasRuta, setAristasRuta] = useState<AristaRuta[]>([])
 
+  const [nodosMode, setNodosMode] = useState(false)
+  const [generando, setGenerando] = useState(false)
+  const toast = useToastStore()
+
+  const [caminosMode, setCaminosMode] = useState(false)
+  const [caminoPuntos, setCaminoPuntos] = useState<{ x: number; y: number }[]>([])
+  const [caminos, setCaminos] = useState<Camino[]>([])
+
   const [puertaMode, setPuertaMode] = useState(false)
   const [puertaZonaId, setPuertaZonaId] = useState('')
   const [puertaArista, setPuertaArista] = useState(0)
@@ -261,15 +270,16 @@ export default function InfraestructuraPage() {
   }, [])
 
   useEffect(() => {
-    if (!selected) { setSelectedZona(null); setZonasHijas([]); setSavedEdges([]); setEstantes([]); setAlmacenes([]); setNodosRuta([]); setAristasRuta([]); return }
+    if (!selected) { setSelectedZona(null); setZonasHijas([]); setSavedEdges([]); setEstantes([]); setAlmacenes([]); setNodosRuta([]); setAristasRuta([]); setCaminos([]); return }
     Promise.all([
       zonaService.list({ idsucursal: selected, tipo: 'sucursal' }),
       zonaService.list({ idsucursal: selected }),
       estanteService.list(),
       almacenService.list(),
       nodoRutaService.list(selected),
-      aristaRutaService.list(),
-    ]).then(([sucZonaRes, hijasRes, estRes, almRes, nodoRes, aristaRes]) => {
+      aristaRutaService.list(selected),
+      caminoService.list(selected),
+    ]).then(([sucZonaRes, hijasRes, estRes, almRes, nodoRes, aristaRes, caminoRes]) => {
       const sucData = sucZonaRes.data.results ?? []
       if (sucData.length > 0) {
         setSelectedZona(sucData[0])
@@ -289,8 +299,9 @@ export default function InfraestructuraPage() {
       const hijasIds = new Set((hijasRes.data.results ?? []).filter((z: Zona) => z.tipo !== 'sucursal').map(z => z.idzona))
       setEstantes(((estRes?.data?.results ?? []) as import('../../types').Estante[]).filter(e => e.idzona && hijasIds.has(e.idzona)))
       setAlmacenes(((almRes?.data?.results ?? []) as Almacen[]).filter(a => a.idsucursal === selected))
-      setNodosRuta((nodoRes?.data?.results ?? []) as NodoRuta[])
-      setAristasRuta((aristaRes?.data?.results ?? []) as AristaRuta[])
+      setNodosRuta((nodoRes?.data?.results ?? nodoRes?.data ?? []) as NodoRuta[])
+      setAristasRuta((aristaRes?.data?.results ?? aristaRes?.data ?? []) as AristaRuta[])
+      setCaminos((caminoRes?.data?.results ?? caminoRes?.data ?? []) as Camino[])
     })
   }, [selected])
 
@@ -414,10 +425,9 @@ export default function InfraestructuraPage() {
   const cancelDrawing = () => { setDrawing(false); setEdges([]); setCurrentDist('') }
 
   const openZona = () => {
-    setZonaMode(true); setZonaDrawing(false); setZonaEdges([]); setZonaCurrentDist(''); setZonaCurrentDir('right')
-    setZonaNombre(''); setZonaTipoId(''); setZonaOffsetX(0); setZonaOffsetY(0); setZonaError('')
-    setAlmacenNombre(''); setAlmacenCodigo(''); setAlmacenDescripcion('')
-    setShowForm(false); setDrawing(false); setEdges([]); setPuertaMode(false)
+    setZonaMode(true); setZonaDrawing(false); setZonaEdges([])
+    setEstanteMode(false); setNodosMode(false); setCaminosMode(false); setPuertaMode(false)
+    setShowForm(false); setDrawing(false); setEdges([])
   }
 
   const cancelZona = () => { setZonaMode(false); setZonaDrawing(false); setZonaEdges([]) }
@@ -470,7 +480,7 @@ export default function InfraestructuraPage() {
   const openPuerta = () => {
     setPuertaMode(true); setPuertaZonaId(''); setPuertaArista(0); setPuertaOffset(0.5); setPuertaAncho(2)
     setPuertaColor('#f59e0b'); setPuertaError(''); setPuertaEditIndex(null)
-    setEstanteMode(false); setZonaMode(false); setZonaDrawing(false); setZonaEdges([])
+    setEstanteMode(false); setNodosMode(false); setCaminosMode(false); setZonaMode(false); setZonaDrawing(false); setZonaEdges([])
     setShowForm(false); setDrawing(false); setEdges([])
   }
 
@@ -508,11 +518,24 @@ export default function InfraestructuraPage() {
     setEstanteAncho(2); setEstanteProfundidad(1); setEstanteRotacion('horizontal')
     setEstanteNiveles(3); setEstanteAlturaNivel(2); setEstanteEspaciosNivel(4)
     setEstanteCapacidadPeso(0); setEstanteError(''); setShowDuplicarList(false)
-    setZonaMode(false); setZonaDrawing(false); setZonaEdges([]); setPuertaMode(false)
+    setZonaMode(false); setZonaDrawing(false); setZonaEdges([]); setPuertaMode(false); setNodosMode(false); setCaminosMode(false)
     setShowForm(false); setDrawing(false); setEdges([])
   }
 
   const cancelEstante = () => { setEstanteMode(false); setEstanteColor('#22c55e') }
+
+  const openNodos = () => {
+    setNodosMode(true); setEstanteMode(false); setCaminosMode(false); setPuertaMode(false); setZonaMode(false); setZonaDrawing(false)
+    setShowForm(false); setDrawing(false); setEdges([])
+  }
+  const cancelNodos = () => { setNodosMode(false) }
+
+  const openCaminos = () => {
+    setCaminosMode(true); setCaminoPuntos([])
+    setEstanteMode(false); setNodosMode(false); setPuertaMode(false); setZonaMode(false); setZonaDrawing(false)
+    setShowForm(false); setDrawing(false); setEdges([])
+  }
+  const cancelCaminos = () => { setCaminosMode(false); setCaminoPuntos([]) }
 
   const findFreePosition = (zonaId: string, anchoM: number, profundidadM: number, excludeId?: string): { x: number; y: number } => {
     const zona = zonasHijas.find(z => z.idzona === zonaId)
@@ -565,7 +588,7 @@ export default function InfraestructuraPage() {
     ]
   }
 
-  const handleDuplicateEstante = (estante: import('../../types').Estante) => {
+  const handleDuplicateEstante = async (estante: import('../../types').Estante) => {
     const bbAncho = estante.ancho && estante.ancho > 0 ? estante.ancho / MTS : 2
     const bbProf = estante.profundidad && estante.profundidad > 0 ? estante.profundidad / MTS : 1
     setEstanteZonaId(estante.idzona || '')
@@ -586,6 +609,23 @@ export default function InfraestructuraPage() {
       setEstanteOffsetY(0)
     }
     setEstanteNiveles(estante.cantidadniveles || 3)
+
+    try {
+      const { estanteService: es } = await import('../../api/layout')
+      const res = await es.get(estante.idestante)
+      const detail = res.data as any
+      const niveles = detail.niveles || []
+      if (niveles.length > 0) {
+        setEstanteAlturaNivel(Math.max(0.1, (niveles[0].altura || 200) / 100))
+        const ubs = niveles[0].ubicaciones || []
+        if (ubs.length > 0) {
+          setEstanteEspaciosNivel(ubs.length)
+          const peso = ubs[0].capacidadpeso
+          if (peso) setEstanteCapacidadPeso(Number(peso))
+        }
+      }
+    } catch { /* mantener defaults si falla */ }
+
     setEstanteError('')
   }
 
@@ -834,6 +874,23 @@ export default function InfraestructuraPage() {
         }
       }
     }
+  }
+
+  const handleSvgClickCamino = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (!svgRef.current) return
+    const rect = svgRef.current.getBoundingClientRect()
+    const x = (e.clientX - rect.left - panX) / scale
+    const y = (e.clientY - rect.top - panY) / scale
+    setCaminoPuntos(prev => {
+      if (prev.length === 0) return [{ x, y }]
+      const last = prev[prev.length - 1]
+      const dx = Math.abs(x - last.x)
+      const dy = Math.abs(y - last.y)
+      const snapX = { x: last.x, y }
+      const snapY = { x, y: last.y }
+      const snapped = dy > dx ? snapX : snapY
+      return [...prev, snapped]
+    })
   }
 
   let allPoints: Point[] = []
@@ -1101,9 +1158,10 @@ export default function InfraestructuraPage() {
 
         <div className="flex gap-1">
           <button onClick={openZona} disabled={!selected || showForm || drawing || zonaMode || zonaDrawing || puertaMode} className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl transition-colors ${zonaMode || zonaDrawing ? 'bg-blue-100 text-blue-600 border border-blue-300' : !selected || showForm || drawing || puertaMode ? 'text-slate-300 bg-slate-50 cursor-not-allowed' : 'text-slate-600 bg-slate-100 hover:bg-slate-200'}`}><ZonaIcon /> Zona</button>
-          <button onClick={openPuerta} disabled={!selected || zonasHijas.length === 0 || estanteMode || puertaMode || zonaMode || zonaDrawing || showForm || drawing} className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl transition-colors ${puertaMode ? 'bg-yellow-100 text-yellow-700 border border-yellow-300' : !selected || zonasHijas.length === 0 || estanteMode || zonaMode || zonaDrawing || showForm || drawing ? 'text-slate-300 bg-slate-50 cursor-not-allowed' : 'text-slate-600 bg-slate-100 hover:bg-slate-200'}`}><DoorIcon /> Puerta</button>
-          <button disabled className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-300 bg-slate-50 rounded-xl cursor-not-allowed"><PathIcon /> Camino</button>
-          <button onClick={openEstante} disabled={!selected || !zonasHijas.some(z => z.tipo === 'almacen') || estanteMode || puertaMode || zonaMode || zonaDrawing || showForm || drawing} className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl transition-colors ${estanteMode ? 'bg-green-100 text-green-700 border border-green-300' : !selected || !zonasHijas.some(z => z.tipo === 'almacen') || puertaMode || zonaMode || zonaDrawing || showForm || drawing ? 'text-slate-300 bg-slate-50 cursor-not-allowed' : 'text-slate-600 bg-slate-100 hover:bg-slate-200'}`}><EstanteIcon /> Estante</button>
+          <button onClick={openPuerta} disabled={!selected || zonasHijas.length === 0 || estanteMode || nodosMode || puertaMode || zonaMode || zonaDrawing || showForm || drawing} className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl transition-colors ${puertaMode ? 'bg-yellow-100 text-yellow-700 border border-yellow-300' : !selected || zonasHijas.length === 0 || estanteMode || nodosMode || zonaMode || zonaDrawing || showForm || drawing ? 'text-slate-300 bg-slate-50 cursor-not-allowed' : 'text-slate-600 bg-slate-100 hover:bg-slate-200'}`}><DoorIcon /> Puerta</button>
+          <button onClick={openEstante} disabled={!selected || !zonasHijas.some(z => z.tipo === 'almacen') || estanteMode || nodosMode || puertaMode || zonaMode || zonaDrawing || showForm || drawing} className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl transition-colors ${estanteMode ? 'bg-green-100 text-green-700 border border-green-300' : !selected || !zonasHijas.some(z => z.tipo === 'almacen') || nodosMode || puertaMode || zonaMode || zonaDrawing || showForm || drawing ? 'text-slate-300 bg-slate-50 cursor-not-allowed' : 'text-slate-600 bg-slate-100 hover:bg-slate-200'}`}><EstanteIcon /> Estante</button>
+          <button onClick={openNodos} disabled={!selected || nodosMode || estanteMode || puertaMode || zonaMode || zonaDrawing || showForm || drawing} className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl transition-colors ${nodosMode ? 'bg-purple-100 text-purple-700 border border-purple-300' : !selected || estanteMode || puertaMode || zonaMode || zonaDrawing || showForm || drawing ? 'text-slate-300 bg-slate-50 cursor-not-allowed' : 'text-slate-600 bg-slate-100 hover:bg-slate-200'}`}><NodosIcon /> Nodos</button>
+          <button onClick={openCaminos} disabled={!selected || caminosMode || estanteMode || nodosMode || puertaMode || zonaMode || zonaDrawing || showForm || drawing} className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl transition-colors ${caminosMode ? 'bg-amber-100 text-amber-700 border border-amber-300' : !selected || estanteMode || nodosMode || puertaMode || zonaMode || zonaDrawing || showForm || drawing ? 'text-slate-300 bg-slate-50 cursor-not-allowed' : 'text-slate-600 bg-slate-100 hover:bg-slate-200'}`}><PathIcon /> Caminos</button>
         </div>
 
         <div className="flex-1" />
@@ -1117,7 +1175,7 @@ export default function InfraestructuraPage() {
               ref={svgRef}
               className={`absolute inset-0 w-full h-full overflow-visible ${puertaMode ? 'cursor-crosshair' : drawing || zonaDrawing ? 'pointer-events-none' : 'cursor-pointer'}`}
               style={selectedEstante ? {} : { transform: `translate(${panX}px, ${panY}px) scale(${scale})`, transformOrigin: '0 0' }}
-              onClick={puertaMode ? handleSvgClick : undefined}
+              onClick={puertaMode ? handleSvgClick : caminosMode ? handleSvgClickCamino : undefined}
             >
               {selectedEstante && !estanteDetailLoading ? (() => {
                 const cw = canvasRef.current?.clientWidth ?? 800
@@ -1253,36 +1311,49 @@ export default function InfraestructuraPage() {
                     const isSelected = selectedEstante?.idestante === e.idestante
                     const sw = isSelected ? (3 / scale) : (1.5 / scale)
                     const hitW = 8 / scale
-                    const ctNiveles = e.cantidadniveles || 1
+                    const ctEspacios = e.cantidadniveles || 4
 
-                    // Nivel lines: horizontal dividers inside the estante
-                    const renderNivelLines = (xMin: number, yMin: number, w: number, h: number) => {
+                    const renderEspacioLines = (xMin: number, yMin: number, w: number, h: number, horizontal: boolean) => {
                       const lines = []
-                      for (let i = 1; i < ctNiveles; i++) {
-                        const y = yMin + (h / ctNiveles) * i
-                        lines.push(
-                          <line key={`nl-${i}`} x1={xMin} y1={y} x2={xMin + w} y2={y}
-                            stroke="#ffffff" strokeWidth={0.8 / scale} strokeDasharray={`${3 / scale},${2 / scale}`} opacity={0.7} />
-                        )
+                      for (let i = 1; i < ctEspacios; i++) {
+                        if (horizontal) {
+                          const x = xMin + (w / ctEspacios) * i
+                          lines.push(
+                            <line key={`el-${i}`} x1={x} y1={yMin} x2={x} y2={yMin + h}
+                              stroke="#ffffff" strokeWidth={0.8 / scale} strokeDasharray={`${3 / scale},${2 / scale}`} opacity={0.7} />
+                          )
+                        } else {
+                          const y = yMin + (h / ctEspacios) * i
+                          lines.push(
+                            <line key={`el-${i}`} x1={xMin} y1={y} x2={xMin + w} y2={y}
+                              stroke="#ffffff" strokeWidth={0.8 / scale} strokeDasharray={`${3 / scale},${2 / scale}`} opacity={0.7} />
+                          )
+                        }
                       }
                       return lines
                     }
 
                     if (e.perimetro && Array.isArray(e.perimetro.puntos) && e.perimetro.puntos.length >= 2) {
-                      const pontos = e.perimetro.puntos.map((pt: number[]) => `${pt[0]},${pt[1]}`).join(' ')
-                      const bb = bbox(e.perimetro.puntos.map((p: number[]) => ({ x: p[0], y: p[1] })))
+                      const pts = e.perimetro.puntos as number[][]
+                      const closedPts = pts.length > 0 && (pts[0][0] !== pts[pts.length - 1][0] || pts[0][1] !== pts[pts.length - 1][1])
+                        ? [...pts, pts[0]] : pts
+                      const pontos = closedPts.map((pt: number[]) => `${pt[0]},${pt[1]}`).join(' ')
+                      const bb = bbox(closedPts.map((p: number[]) => ({ x: p[0], y: p[1] })))
+                      const w = bb.maxX - bb.minX
+                      const h = bb.maxY - bb.minY
                       return (
                         <g key={e.idestante} onClick={(ev) => { ev.stopPropagation(); handleEstanteClick(e.idestante) }} style={{ cursor: 'pointer' }}>
-                          <polyline points={pontos} fill={col} stroke={isSelected ? '#1d4ed8' : col} strokeWidth={sw} strokeLinejoin="round" opacity={isSelected ? 1 : 0.85} />
-                          {renderNivelLines(bb.minX, bb.minY, bb.maxX - bb.minX, bb.maxY - bb.minY)}
+                          <polyline points={pontos} fill={col} stroke="none" opacity={0.3} strokeLinejoin="round" />
+                          <polyline points={pontos} fill="none" stroke={isSelected ? '#1d4ed8' : col} strokeWidth={sw} strokeLinejoin="round" opacity={isSelected ? 1 : 0.85} />
+                          {renderEspacioLines(bb.minX, bb.minY, w, h, w >= h)}
                           <polyline points={pontos} fill="transparent" stroke="transparent" strokeWidth={hitW} />
                         </g>
                       )
                     }
                     return (
                       <g key={e.idestante} onClick={(ev) => { ev.stopPropagation(); handleEstanteClick(e.idestante) }} style={{ cursor: 'pointer' }}>
-                        <rect x={e.x} y={e.y} width={e.ancho} height={e.profundidad} fill={col} stroke={isSelected ? '#1d4ed8' : col} strokeWidth={sw} rx={2 / scale} opacity={isSelected ? 1 : 0.85} />
-                        {renderNivelLines(e.x, e.y, e.ancho, e.profundidad)}
+                        <rect x={e.x} y={e.y} width={e.ancho} height={e.profundidad} fill={col} fillOpacity={0.3} stroke={isSelected ? '#1d4ed8' : col} strokeWidth={sw} rx={2 / scale} opacity={isSelected ? 1 : 0.85} />
+                        {renderEspacioLines(e.x, e.y, e.ancho, e.profundidad, true)}
                         <rect x={e.x} y={e.y} width={e.ancho} height={e.profundidad} fill="transparent" stroke="transparent" strokeWidth={hitW} />
                       </g>
                     )
@@ -1429,16 +1500,23 @@ export default function InfraestructuraPage() {
                     {estantes.filter(e => e.idzona === estanteZonaId).map((e) => {
                       const col = e.perimetro?.color ?? '#22c55e'
                       if (e.perimetro && Array.isArray(e.perimetro.puntos) && e.perimetro.puntos.length >= 2) {
-                        const pontos = e.perimetro.puntos.map((pt: number[]) => `${pt[0]},${pt[1]}`).join(' ')
+                        const pts = e.perimetro.puntos as number[][]
+                        const closedPts = pts.length > 0 && (pts[0][0] !== pts[pts.length - 1][0] || pts[0][1] !== pts[pts.length - 1][1])
+                          ? [...pts, pts[0]] : pts
+                        const pontos = closedPts.map((pt: number[]) => `${pt[0]},${pt[1]}`).join(' ')
                         return (
-                          <polyline key={e.idestante} points={pontos} fill={col} stroke={col} strokeWidth={1.5 / scale} strokeLinejoin="round" />
+                          <React.Fragment key={e.idestante}>
+                            <polyline points={pontos} fill={col} stroke="none" opacity={0.3} strokeLinejoin="round" />
+                            <polyline points={pontos} fill="none" stroke={col} strokeWidth={1.5 / scale} strokeLinejoin="round" />
+                          </React.Fragment>
                         )
                       }
                       return null
                     })}
                     {estanteSvgPoints && (
                       <>
-                        <polyline points={estanteSvgPoints} fill={estanteColor} stroke={estanteColor} strokeWidth={2 / scale} strokeLinejoin="round" />
+                        <polyline points={estanteSvgPoints} fill={estanteColor} stroke="none" opacity={0.3} strokeLinejoin="round" />
+                        <polyline points={estanteSvgPoints} fill="none" stroke={estanteColor} strokeWidth={2 / scale} strokeLinejoin="round" />
                         <circle cx={origin.x} cy={origin.y} r={4 / scale} fill="#3b82f6" stroke="white" strokeWidth={1.5 / scale} />
                         {estantePoints.slice(1).map((p, i) => (
                           <circle key={i} cx={p.x} cy={p.y} r={4 / scale} fill={estanteColor} stroke="white" strokeWidth={1.5 / scale} />
@@ -1494,18 +1572,41 @@ export default function InfraestructuraPage() {
                       />
                     )
                   })}
-                  {nodosRuta.map((n) => (
+                  {nodosRuta.map((n) => {
+                    let c = '#f59e0b'
+                    if (n.tipo === 'puerta') {
+                      c = '#ffffff'
+                    } else if (n.tipo === 'acceso_estante' && n.idestante) {
+                      const est = estantes.find(e => e.idestante === n.idestante)
+                      c = est?.perimetro?.color ?? '#22c55e'
+                    }
+                    return (
                     <circle
                       key={n.idnodo}
                       cx={n.x}
                       cy={n.y}
                       r={3 / scale}
-                      fill={n.tipo === 'acceso_estante' ? '#8b5cf6' : '#f59e0b'}
-                      stroke="white"
+                      fill={c}
+                      stroke={n.tipo === 'puerta' ? '#94a3b8' : 'white'}
                       strokeWidth={1 / scale}
                     />
-                  ))}
+                  )})}
                 </g>
+              )}
+              {/* Caminos dibujados */}
+              {caminos.map((c) => {
+                const pts = (c.puntos || []).map((p: number[]) => `${p[0]},${p[1]}`).join(' ')
+                if (!pts) return null
+                return <polyline key={c.idcamino} points={pts} fill="none" stroke={c.color || '#f59e0b'} strokeWidth={(c.grosor || 3) / scale} strokeLinejoin="round" strokeLinecap="round" opacity={0.8} />
+              })}
+              {/* Preview del camino siendo dibujado */}
+              {caminosMode && caminoPuntos.length > 0 && (
+                <>
+                  <polyline points={caminoPuntos.map(p => `${p.x},${p.y}`).join(' ')} fill="none" stroke="#f59e0b" strokeWidth={3 / scale} strokeLinecap="round" strokeDasharray={`${6 / scale},${4 / scale}`} />
+                  {caminoPuntos.map((p, i) => (
+                    <circle key={i} cx={p.x} cy={p.y} r={4 / scale} fill={i === 0 ? '#22c55e' : '#f59e0b'} stroke="white" strokeWidth={1.5 / scale} />
+                  ))}
+                </>
               )}
                 </>)}
             </svg>
@@ -1719,6 +1820,74 @@ export default function InfraestructuraPage() {
               </div>
             </>
 
+          ) : nodosMode ? (
+            <>
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 select-none text-center">Nodos de ruta</span>
+              <div className="border-t border-slate-200 pt-3 flex flex-col gap-2">
+                <p className="text-[11px] text-slate-500 text-center">Genera puntos de acceso en estantes y puertas</p>
+
+                <button onClick={async () => {
+                  if (!selected) return
+                  setGenerando(true)
+                  try {
+                    const genRes = await nodoRutaService.generar(selected)
+                    const nodoRes = await nodoRutaService.list(selected)
+                    const newNodos = (nodoRes.data?.results ?? nodoRes.data ?? []) as NodoRuta[]
+                    setNodosRuta(newNodos)
+                    toast.addToast('success', `${genRes.data?.nodos_creados ?? newNodos.length} nodos generados`)
+                  } catch (e: any) {
+                    console.error('Error generando nodos:', e)
+                    toast.addToast('error', e?.response?.data?.error || 'Error al generar nodos')
+                  }
+                  setGenerando(false)
+                }} disabled={!selected || generando} className="flex items-center justify-center gap-1.5 w-full py-2 text-sm font-medium text-purple-600 bg-purple-50 rounded-xl hover:bg-purple-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                  {generando ? 'Generando...' : 'Generar nodos'}
+                </button>
+
+                <div className="text-center text-[10px] text-slate-400">
+                  {nodosRuta.length} nodos
+                </div>
+
+                <button onClick={cancelNodos} className="w-full py-1.5 text-xs font-medium text-slate-500 bg-slate-100 rounded-xl hover:bg-slate-200 transition-colors mt-2">Cerrar</button>
+              </div>
+            </>
+
+          ) : caminosMode ? (
+            <>
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 select-none text-center">Dibujar caminos</span>
+              <div className="border-t border-slate-200 pt-3 flex flex-col gap-2">
+                <p className="text-[11px] text-slate-500">Click en el mapa para agregar puntos. El sistema endereza las líneas (H o V).</p>
+                {caminoPuntos.length > 0 && (
+                  <div className="text-xs text-slate-500 bg-slate-50 rounded-lg p-2">
+                    {caminoPuntos.length} punto{caminoPuntos.length > 1 ? 's' : ''}
+                  </div>
+                )}
+                <button onClick={async () => {
+                  if (caminoPuntos.length < 2 || !selected) return
+                  try {
+                    await caminoService.create({
+                      idsucursal: selected,
+                      puntos: caminoPuntos.map(p => [Math.round(p.x), Math.round(p.y)]),
+                      color: '#f59e0b',
+                      grosor: 3,
+                    })
+                    const res = await caminoService.list(selected)
+                    setCaminos((res.data?.results ?? res.data ?? []) as Camino[])
+                    setCaminoPuntos([])
+                    toast.addToast('success', 'Camino guardado')
+                  } catch (e: any) {
+                    toast.addToast('error', 'Error al guardar camino')
+                  }
+                }} disabled={caminoPuntos.length < 2} className="w-full py-2 text-sm font-medium text-white bg-amber-500 rounded-xl hover:bg-amber-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                  Guardar camino
+                </button>
+                <button onClick={() => setCaminoPuntos(prev => prev.slice(0, -1))} disabled={caminoPuntos.length === 0} className="w-full py-1.5 text-xs font-medium text-slate-500 bg-slate-100 rounded-xl hover:bg-slate-200 disabled:opacity-50 transition-colors">
+                  Deshacer último punto
+                </button>
+                <button onClick={cancelCaminos} className="w-full py-1.5 text-xs font-medium text-slate-500 bg-slate-100 rounded-xl hover:bg-slate-200 transition-colors">Cancelar</button>
+              </div>
+            </>
+
           ) : puertaMode ? (
             <>
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 select-none text-center">Colocar puerta</span>
@@ -1848,3 +2017,4 @@ function ZonaIcon() { return <svg className="w-4 h-4" viewBox="0 0 24 24" fill="
 function PathIcon() { return <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /></svg> }
 function EstanteIcon() { return <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="2" width="16" height="4" rx="1" /><rect x="4" y="10" width="16" height="4" rx="1" /><rect x="4" y="18" width="16" height="4" rx="1" /></svg> }
 function DoorIcon() { return <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="1" /><line x1="19" y1="12" x2="5" y2="12" /><line x1="12" y1="5" x2="12" y2="19" /></svg> }
+function NodosIcon() { return <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="8" cy="6" r="2" /><circle cx="16" cy="6" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="8" cy="18" r="2" /><circle cx="16" cy="18" r="2" /><line x1="8" y1="8" x2="12" y2="10" /><line x1="16" y1="8" x2="12" y2="10" /><line x1="12" y1="14" x2="8" y2="16" /><line x1="12" y1="14" x2="16" y2="16" /></svg> }

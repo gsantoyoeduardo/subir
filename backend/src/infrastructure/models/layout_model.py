@@ -200,6 +200,7 @@ class NodoRuta(AuditableBaseModel):
     """Nodo en el grafo de rutas para picking. Se coloca en puntos de acceso de estantes o manualmente."""
     TIPO_CHOICES = [
         ('acceso_estante', 'Acceso a Estante'),
+        ('puerta', 'Puerta'),
         ('manual', 'Manual'),
     ]
     idnodo = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -235,3 +236,21 @@ class AristaRuta(AuditableBaseModel):
 
     def __str__(self):
         return f"Arista {self.idnodo_origen_id} → {self.idnodo_destino_id} ({self.peso})"
+
+
+class Camino(AuditableBaseModel):
+    """Camino dibujado manualmente en el mapa. Polilínea abierta que representa un pasillo."""
+    idcamino = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    idsucursal = models.ForeignKey('empresa.Sucursal', on_delete=models.CASCADE, db_column='idsucursal')
+    puntos = models.JSONField()
+    grosor = models.IntegerField(default=2)
+    color = models.CharField(max_length=7, default='#f59e0b')
+
+    class Meta:
+        app_label = 'layout'
+        db_table = 'camino'
+        verbose_name = 'Camino'
+        verbose_name_plural = 'Caminos'
+
+    def __str__(self):
+        return f"Camino [{len(self.puntos)} pts]"

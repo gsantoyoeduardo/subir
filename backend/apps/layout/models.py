@@ -1,1 +1,1 @@
-from src.infrastructure.models.layout_model import Zona, Estante, Nivel, Ubicacion, Nodo, Conexion
+from src.infrastructure.models.layout_model import TipoZona, Zona, Estante, Nivel, Ubicacion, Nodo, Conexion

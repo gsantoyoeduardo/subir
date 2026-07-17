@@ -239,7 +239,7 @@ export interface NodoRuta {
   idestante: string | null
   x: number
   y: number
-  tipo: 'acceso_estante' | 'manual'
+  tipo: 'acceso_estante' | 'puerta' | 'manual'
   estado: boolean
 }
 
@@ -248,6 +248,15 @@ export interface AristaRuta {
   idnodo_origen: string
   idnodo_destino: string
   peso: number
+  estado: boolean
+}
+
+export interface Camino {
+  idcamino: string
+  idsucursal: string
+  puntos: number[][]
+  grosor: number
+  color: string
   estado: boolean
 }
 

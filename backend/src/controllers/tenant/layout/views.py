@@ -1,7 +1,7 @@
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from src.infrastructure.models.layout_model import TipoZona, Zona, Estante, Nivel, Ubicacion, Nodo, Conexion, NodoRuta, AristaRuta
+from src.infrastructure.models.layout_model import TipoZona, Zona, Estante, Nivel, Ubicacion, Nodo, Conexion, NodoRuta, AristaRuta, Camino
 from src.infrastructure.serializers.layout_serializer import (
     TipoZonaSerializer,
     ZonaSerializer, ZonaListSerializer,
@@ -10,6 +10,7 @@ from src.infrastructure.serializers.layout_serializer import (
     NodoSerializer, NodoListSerializer,
     ConexionSerializer,
     NodoRutaSerializer, AristaRutaSerializer,
+    CaminoSerializer,
 )
 from src.application.layout.layout_service import RutaService
 from apps.layout.services import generar_grafo_rutas
@@ -151,6 +152,7 @@ class ConexionViewSet(viewsets.ModelViewSet):
 class NodoRutaViewSet(viewsets.ModelViewSet):
     queryset = NodoRuta.objects.all()
     serializer_class = NodoRutaSerializer
+    pagination_class = None
 
     def get_queryset(self):
         qs = NodoRuta.objects.all()
@@ -181,6 +183,14 @@ class NodoRutaViewSet(viewsets.ModelViewSet):
 class AristaRutaViewSet(viewsets.ModelViewSet):
     queryset = AristaRuta.objects.all()
     serializer_class = AristaRutaSerializer
+    pagination_class = None
+
+    def get_queryset(self):
+        qs = AristaRuta.objects.all()
+        idsucursal = self.request.query_params.get('idsucursal')
+        if idsucursal:
+            qs = qs.filter(idnodo_origen__idsucursal_id=idsucursal)
+        return qs
 
     @action(detail=True, methods=['patch'], url_path='estado')
     def toggle_estado(self, request, pk=None):
@@ -188,3 +198,16 @@ class AristaRutaViewSet(viewsets.ModelViewSet):
         obj.estado = request.data.get('estado', not obj.estado)
         obj.save(update_fields=['estado'])
         return Response({'estado': obj.estado})
+
+
+class CaminoViewSet(viewsets.ModelViewSet):
+    queryset = Camino.objects.all()
+    serializer_class = CaminoSerializer
+    pagination_class = None
+
+    def get_queryset(self):
+        qs = Camino.objects.all()
+        idsucursal = self.request.query_params.get('idsucursal')
+        if idsucursal:
+            qs = qs.filter(idsucursal_id=idsucursal)
+        return qs

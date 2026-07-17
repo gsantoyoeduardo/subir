@@ -1,5 +1,5 @@
 ﻿import api from './axios'
-import type { TipoZona, Zona, Estante, Nivel, Ubicacion, Nodo, Conexion, NodoRuta, AristaRuta, RutaResult, ApiListResponse } from '../types'
+import type { TipoZona, Zona, Estante, Nivel, Ubicacion, Nodo, Conexion, NodoRuta, AristaRuta, RutaResult, ApiListResponse, Camino } from '../types'
 
 export const tipoZonaService = {
   list: () => api.get<ApiListResponse<TipoZona>>('/api/tipos-zona/'),
@@ -84,9 +84,16 @@ export const nodoRutaService = {
 }
 
 export const aristaRutaService = {
-  list: () => api.get<ApiListResponse<AristaRuta>>('/api/aristas-ruta/'),
+  list: (idsucursal?: string) => api.get<ApiListResponse<AristaRuta>>('/api/aristas-ruta/', { params: idsucursal ? { idsucursal } : {} }),
   get: (id: string) => api.get<AristaRuta>(`/api/aristas-ruta/${id}/`),
   create: (data: Record<string, unknown>) => api.post<AristaRuta>('/api/aristas-ruta/', data),
   update: (id: string, data: Record<string, unknown>) => api.put<AristaRuta>(`/api/aristas-ruta/${id}/`, data),
   remove: (id: string) => api.delete(`/api/aristas-ruta/${id}/`),
+}
+
+export const caminoService = {
+  list: (idsucursal?: string) => api.get<ApiListResponse<Camino>>('/api/caminos/', { params: idsucursal ? { idsucursal } : {} }),
+  create: (data: Record<string, unknown>) => api.post<Camino>('/api/caminos/', data),
+  update: (id: string, data: Record<string, unknown>) => api.put<Camino>(`/api/caminos/${id}/`, data),
+  remove: (id: string) => api.delete(`/api/caminos/${id}/`),
 }

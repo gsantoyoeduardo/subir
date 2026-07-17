@@ -9,8 +9,10 @@ import { useSubmit } from '../../hooks/useSubmit'
 import { useToastStore } from '../../store/toastStore'
 import { validateRequired, validatePositive } from '../../utils/validators'
 import type { Almacen, Producto, OrdenPicking, DetallePickingItem } from '../../types'
+import PickingGuiado from './PickingGuiado'
+import PickingSupervisor from './PickingSupervisor'
 
-type TabView = 'panel' | 'ordenes' | 'detalles'
+type TabView = 'panel' | 'ordenes' | 'detalles' | 'guiado' | 'supervisor'
 
 /**
  * Página de Picking.
@@ -32,6 +34,8 @@ export default function PickingPage() {
           { key: 'panel', label: 'Panel Kanban' },
           { key: 'ordenes', label: 'Órdenes' },
           { key: 'detalles', label: 'Detalles' },
+          { key: 'guiado', label: '🧭 Guiado' },
+          { key: 'supervisor', label: '📊 Supervisor' },
         ].map((tab) => (
           <button key={tab.key} onClick={() => setView(tab.key as TabView)}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition ${view === tab.key ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
@@ -42,6 +46,8 @@ export default function PickingPage() {
       {view === 'panel' && <KanbanPanel />}
       {view === 'ordenes' && <OrdenesABM />}
       {view === 'detalles' && <DetallesView />}
+      {view === 'guiado' && <PickingGuiado />}
+      {view === 'supervisor' && <PickingSupervisor />}
     </div>
   )
 }
