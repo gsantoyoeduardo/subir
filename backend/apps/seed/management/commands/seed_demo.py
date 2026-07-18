@@ -8,8 +8,11 @@ Puebla la base de datos con:
 
 from django.core.management.base import BaseCommand
 from apps.base import audit_signals
-from src.infrastructure.models.empresa_model import Empresa
+from src.infrastructure.models.empresa_model import Empresa, Sucursal
+from src.infrastructure.models.layout_model import Zona, Estante, Nivel, Ubicacion, NodoRuta, AristaRuta, Camino
+from src.infrastructure.models.inventario_model import Categoria, Producto, Lote, Inventario, PresentacionProducto
 from src.infrastructure.models.seguridad_model import Permiso, Rol, RolPermiso, Usuario, UsuarioRol
+from apps.layout.services import generar_grafo_rutas
 
 
 class Command(BaseCommand):
@@ -28,6 +31,8 @@ class Command(BaseCommand):
             self._seed_permisos()
             self._seed_roles()
             self._seed_usuarios()
+            self._seed_layout_suc002()
+            self._seed_productos_demo()
             self._print_summary()
         finally:
             audit_signals.AUDIT_ENABLED = True
@@ -69,8 +74,11 @@ class Command(BaseCommand):
     def _reset_all(self):
         self.stdout.write('\n🗑  Eliminando datos existentes...')
         models = [
+            Inventario, PresentacionProducto, Lote, Producto, Categoria,
+            AristaRuta, NodoRuta, Camino,
+            Ubicacion, Nivel, Estante, Zona,
             UsuarioRol, RolPermiso,
-            Usuario, Rol, Permiso, Empresa,
+            Sucursal, Usuario, Rol, Permiso, Empresa,
         ]
         for model in models:
             model.objects.all().delete()
@@ -164,12 +172,32 @@ class Command(BaseCommand):
         self._log('👤', 'Operario', f'{len(operario_codes)} permisos')
         self._rol_operario = rol_operario
 
+        supervisor_codes = [
+            'ver_dashboard', 'ver_inventario', 'ver_picking', 'gestionar_picking',
+            'ver_layout', 'ver_sucursal', 'ver_almacen',
+        ]
+        rol_supervisor, _ = self._safe_get_or_create(
+            Rol, {'idempresa': empresa, 'nombre': 'Supervisor'},
+            {'descripcion': 'Supervisor de sucursal'},
+        )
+        for key in supervisor_codes:
+            RolPermiso.objects.get_or_create(idrol=rol_supervisor, idpermiso=self._permisos[key])
+        self._log('👤', 'Supervisor', f'{len(supervisor_codes)} permisos')
+        self._rol_supervisor = rol_supervisor
+
     # ------------------------------------------------------------------
     # usuarios
     # ------------------------------------------------------------------
 
     def _seed_usuarios(self):
-        self._section('👤 Usuario Superadmin:')
+        self._section('👤 Usuarios:')
+
+        suc002, _ = Sucursal.objects.get_or_create(
+            idempresa=self._empresa, codigo='SUC-002',
+            defaults={'nombre': 'Sucursal 1', 'direccion': ''},
+        )
+
+        # Superadmin
         user, created = Usuario.objects.update_or_create(
             usuario='gsantoyoeduardo',
             defaults={
@@ -186,9 +214,289 @@ class Command(BaseCommand):
         UsuarioRol.objects.get_or_create(idusuario=user, idrol=self._rol_admin)
         self._log('👤', 'Superadmin', f'{user.usuario} — Eduardo Gines Santoyo')
 
+        # Supervisor
+        user, created = Usuario.objects.update_or_create(
+            usuario='gsernaque',
+            defaults={
+                'correo': 'gsernaque@sipro.com',
+                'nombres': 'Genaro',
+                'apellidos': 'Sernaque Suares',
+                'idsucursal': suc002,
+                'tipo_usuario': 'operador',
+                'is_staff': False,
+            },
+        )
+        user.set_password('supervisor123')
+        user.save(update_fields=['password'])
+        UsuarioRol.objects.get_or_create(idusuario=user, idrol=self._rol_supervisor)
+        self._log('👤', 'Supervisor', f'{user.usuario} — Genaro Sernaque Suares')
+
+        # Operarios
+        operarios = [
+            ('sebastianpick', 'operador123', 'Encarnacion', 'Inoñan Siesquen'),
+            ('mathiaspick', 'operador123', 'Villazón Sosa', 'Mathias'),
+            ('barretopicker', 'operador123', 'Barreto', 'Montenegro'),
+        ]
+        for usuario, password, nombres, apellidos in operarios:
+            user, created = Usuario.objects.update_or_create(
+                usuario=usuario,
+                defaults={
+                    'correo': f'{usuario}@sipro.com',
+                    'nombres': nombres,
+                    'apellidos': apellidos,
+                    'idsucursal': suc002,
+                    'tipo_usuario': 'operador',
+                    'is_staff': False,
+                },
+            )
+            user.set_password(password)
+            user.save(update_fields=['password'])
+            UsuarioRol.objects.get_or_create(idusuario=user, idrol=self._rol_operario)
+            self._log('👤', 'Operario', f'{user.usuario} — {nombres} {apellidos}')
+
     # ------------------------------------------------------------------
-    # layout (vacío — se crea manualmente desde el frontend)
+    # layout SUC-002
     # ------------------------------------------------------------------
+
+    def _seed_layout_suc002(self):
+        self._section('🗺  Layout Sucursal SUC-002:')
+        suc002 = Sucursal.objects.filter(codigo='SUC-002').first()
+        if not suc002:
+            self._log('⚠', 'SUC-002 no encontrada')
+            return
+        empresa = self._empresa
+        self._log('📍', 'Sucursal', f'{suc002.nombre} (SUC-002)')
+        sid = str(suc002.idsucursal)
+
+        import json
+        zonas_data = [
+            (None, 'sucursal', 'Sucursal 1', 100, 100, 9900, 7900, '#5e5e5e',
+                [[100, 100], [10000, 100], [10000, 8000], [100, 8000], [100, 100]],
+                {'color': '#5e5e5e', 'grosor': 3, 'puertas': []}),
+            (None, 'almacen', 'Almacen 1', 3600, 200, 5500, 3000, '#2fca3a',
+                [[3600, 200], [9100, 200], [9100, 3200], [3600, 3200], [3600, 200]],
+                {'color': '#2fca3a', 'grosor': 2,
+                 'puertas': [{'ancho': 5, 'color': '#2fca3a', 'offset': 0.5, 'aristaindex': 3}, {'ancho': 5, 'color': '#2fca3a', 'offset': 0.5, 'aristaindex': 2}]}),
+            (None, 'almacen', 'Zona Picking', 3700, 3850, 4000, 3000, '#3b82f6',
+                [[3700, 3850], [7700, 3850], [7700, 6850], [3700, 6850], [3700, 3850]],
+                {'color': '#3b82f6', 'grosor': 2,
+                 'puertas': [{'ancho': 5, 'color': '#3b82f6', 'offset': 0.5, 'aristaindex': 2}, {'ancho': 5, 'color': '#3b82f6', 'offset': 0.5, 'aristaindex': 0}]}),
+            (None, 'devoluciones', 'Devoluciones', 200, 6200, 1800, 1600, '#ef4444',
+                [[200, 6200], [2000, 6200], [2000, 7800], [200, 7800], [200, 6200]],
+                {'color': '#ef4444', 'grosor': 2,
+                 'puertas': [{'ancho': 5, 'color': '#ef4444', 'offset': 0.5, 'aristaindex': 1}]}),
+            (None, 'recepcion', 'Zona A Recepcion', 200, 200, 3000, 3000, '#f59e0b',
+                [[200, 200], [3200, 200], [3200, 3200], [2200, 3200], [2200, 2300], [200, 2300], [200, 200]],
+                {'color': '#f59e0b', 'grosor': 2,
+                 'puertas': [{'ancho': 5, 'color': '#f59e0b', 'offset': 0.5, 'aristaindex': 1}]}),
+            (None, 'despacho', 'Despacho', 8300, 4000, 1500, 3500, '#8b0980',
+                [[8300, 4000], [9800, 4000], [9800, 7500], [8300, 7500], [8300, 4000]],
+                {'color': '#8b0980', 'grosor': 2,
+                 'puertas': [{'ancho': 5, 'color': '#8b0980', 'offset': 0.5, 'aristaindex': 3}]}),
+        ]
+
+        z_refs = {}
+        for padre, tipo, nombre, x, y, ancho, alto, color, pts, perim_meta in zonas_data:
+            perim_full = {'puntos': pts, **perim_meta}
+            kwargs = {
+                'nombre': nombre, 'tipo': tipo, 'x': x, 'y': y, 'ancho': ancho, 'alto': alto,
+                'color': color, 'perimetro': perim_full,
+            }
+            z = Zona.objects.filter(idsucursal=suc002, x=x, y=y).first()
+            if not z:
+                z = Zona.objects.create(idsucursal=suc002, **kwargs)
+            z_refs[tipo + '_' + nombre.replace(' ', '')] = z
+
+        self._log('🗺', 'Zonas', len(zonas_data))
+
+        # Estantes (13)
+        almacen1 = z_refs.get('almacen_Almacen1', next(iter(z_refs.values())))
+        picking = z_refs.get('almacen_ZonaPicking', almacen1)
+        est_data = [
+            # Almacen 1 (8)
+            ('EST-005', 'Estante 5', almacen1, 4100, 2100, 1600, 400, 300, 'izquierda', 4, '#454a96', 8, 55.00),
+            ('EST-006', 'Estante 6', almacen1, 4100, 2400, 1600, 400, 300, 'izquierda', 4, '#454a96', 4, 55.00),
+            ('EST-007', 'Estante 7', almacen1, 6600, 2100, 1600, 400, 300, 'izquierda', 4, '#454a96', 4, 55.00),
+            ('EST-008', 'Estante 8', almacen1, 6600, 2400, 1600, 400, 300, 'izquierda', 4, '#454a96', 4, 55.00),
+            ('EST-001', 'Estante 1', almacen1, 4100, 700, 1600, 400, 300, 'izquierda', 4, '#454a96', 8, 55.00),
+            ('EST-002', 'Estante 2', almacen1, 4100, 1000, 1600, 400, 300, 'izquierda', 4, '#454a96', 8, 55.00),
+            ('EST-003', 'Estante 3', almacen1, 6600, 700, 1600, 400, 300, 'izquierda', 4, '#454a96', 4, 55.00),
+            ('EST-004', 'Estante 4', almacen1, 6600, 1000, 1600, 400, 300, 'izquierda', 4, '#454a96', 4, 55.00),
+            # Zona Picking (5) — usan perímetros reales porque son verticales/rotados
+            ('EST-009', 'Estante 9', picking, 4000, 4000, 2500, 300, 300, 'derecha', 3, '#000114', 5, 120.00,
+                [[4000, 4000], [4300, 4000], [4300, 6500], [4000, 6500]]),
+            ('EST-010', 'Estante 10', picking, 4600, 4000, 2500, 300, 300, 'derecha', 3, '#000114', 5, 120.00,
+                [[4600, 4000], [4900, 4000], [4900, 6500], [4600, 6500]]),
+            ('EST-011', 'Estante 11', picking, 5200, 4000, 2500, 300, 300, 'derecha', 3, '#000114', 5, 120.00,
+                [[5200, 4000], [5500, 4000], [5500, 6500], [5200, 6500]]),
+            ('EST-012', 'Estante 12', picking, 5900, 4150, 1700, 300, 300, 'derecha', 3, '#000114', 5, 120.00,
+                [[5900, 4150], [7600, 4150], [7600, 4450], [5900, 4450]]),
+            ('EST-013', 'Estante 13', picking, 5900, 4750, 1700, 300, 300, 'derecha', 3, '#000114', 5, 120.00,
+                [[5900, 4750], [7600, 4750], [7600, 5050], [5900, 5050]]),
+        ]
+
+        for row in est_data:
+            if len(row) == 14:
+                codigo, nombre, zona, x, y, ancho, alto, profundidad, lado, ct_niveles, color, ct_espacios, peso, real_pts = row
+            else:
+                codigo, nombre, zona, x, y, ancho, alto, profundidad, lado, ct_niveles, color, ct_espacios, peso = row
+                real_pts = None
+
+            perim = {
+                'puntos': real_pts if real_pts else [[x, y], [x + ancho, y], [x + ancho, y + profundidad], [x, y + profundidad]],
+                'color': color, 'grosor': 2,
+            }
+            e, _ = Estante.objects.get_or_create(
+                idzona=zona, codigo=codigo,
+                defaults={
+                    'nombre': nombre, 'x': x, 'y': y, 'ancho': ancho, 'alto': alto,
+                    'profundidad': profundidad, 'lado': lado, 'cantidadniveles': ct_niveles,
+                    'perimetro': perim,
+                },
+            )
+            for n in range(1, ct_niveles + 1):
+                nivel, _ = Nivel.objects.get_or_create(
+                    idestante=e, numero=n,
+                    defaults={'nombre': f'Nivel {n}', 'altura': 100},
+                )
+                for u in range(1, ct_espacios + 1):
+                    ub_x = int((u - 1) * ancho / ct_espacios)
+                    Ubicacion.objects.get_or_create(
+                        idnivel=nivel, codigo=f'{codigo}-N{n}-U{u}',
+                        defaults={'capacidadpeso': peso, 'x': ub_x, 'y': 0, 'estado_ubicacion': 'disponible'},
+                    )
+
+        self._log('📦', 'Estantes', len(est_data))
+        self._log('📊', 'Niveles', Nivel.objects.count())
+        self._log('📍', 'Ubicaciones', Ubicacion.objects.count())
+
+        # Caminos (14)
+        caminos_data = [
+            ([{"x": 3400, "y": 100, "conexiones": [1]}, {"x": 3400, "y": 7750, "conexiones": [0, 2]},
+              {"x": 3400, "y": 7750, "conexiones": [1]}], 30, '#5e5e5e'),
+            ([{"x": 3200, "y": 1700, "conexiones": [1]}, {"x": 8500, "y": 1700, "conexiones": [0, 2]},
+              {"x": 8500, "y": 2950, "conexiones": [1, 3]}, {"x": 3850, "y": 2950, "conexiones": [2, 4]},
+              {"x": 3850, "y": 450, "conexiones": [3, 5]}, {"x": 8500, "y": 450, "conexiones": [4, 6]},
+              {"x": 8500, "y": 1700, "conexiones": [5]}], 30, '#5e5e5e'),
+            ([{"x": 3400, "y": 3550, "conexiones": [1]}, {"x": 7950, "y": 3550, "conexiones": [0, 2]},
+              {"x": 7950, "y": 7000, "conexiones": [1, 3]}, {"x": 1950, "y": 7000, "conexiones": [2]}], 30, '#5e5e5e'),
+            ([{"x": 5700, "y": 3550, "conexiones": [1]}, {"x": 5700, "y": 7000, "conexiones": [0]}], 30, '#5e5e5e'),
+            ([{"x": 5700, "y": 3950, "conexiones": []}], 30, '#5e5e5e'),
+            ([{"x": 5700, "y": 3950, "conexiones": [1]}, {"x": 7550, "y": 3950, "conexiones": [0]}], 30, '#5e5e5e'),
+            ([{"x": 5700, "y": 3950, "conexiones": [1]}, {"x": 3900, "y": 3950, "conexiones": [0]}], 30, '#5e5e5e'),
+            ([{"x": 3900, "y": 3950, "conexiones": [1]}, {"x": 3900, "y": 6600, "conexiones": [0, 2]},
+              {"x": 5700, "y": 6600, "conexiones": [1]}], 30, '#5e5e5e'),
+            ([{"x": 4450, "y": 3950, "conexiones": [1]}, {"x": 4450, "y": 6600, "conexiones": [0]}], 30, '#5e5e5e'),
+            ([{"x": 5100, "y": 3950, "conexiones": [1]}, {"x": 5100, "y": 6600, "conexiones": [0]}], 30, '#5e5e5e'),
+            ([{"x": 5700, "y": 4600, "conexiones": [1]}, {"x": 7550, "y": 4600, "conexiones": [0]}], 30, '#5e5e5e'),
+            ([{"x": 5700, "y": 5200, "conexiones": [1]}, {"x": 7600, "y": 5200, "conexiones": [0]}], 30, '#5e5e5e'),
+            ([{"x": 6300, "y": 3550, "conexiones": [1]}, {"x": 6300, "y": 2950, "conexiones": [0]}], 30, '#5e5e5e'),
+            ([{"x": 6150, "y": 2950, "conexiones": [1]}, {"x": 6150, "y": 450, "conexiones": [0]}], 30, '#5e5e5e'),
+        ]
+        for pts, grosor, color in caminos_data:
+            if not Camino.objects.filter(idsucursal=suc002, grosor=grosor, color=color, puntos=pts).exists():
+                Camino.objects.create(idsucursal=suc002, puntos=pts, grosor=grosor, color=color)
+        self._log('🛤', 'Caminos', len(caminos_data))
+
+        try:
+            result = generar_grafo_rutas(str(suc002.idsucursal))
+            self._log('⛓', 'NodoRuta', result.get('nodos_creados', 0))
+            self._log('🔗', 'AristaRuta', result.get('aristas_creadas', 0))
+        except Exception as e:
+            self._log('⚠', f'Error generando nodos: {e}')
+        self._log('⛓', 'NodoRuta', NodoRuta.objects.filter(idsucursal=suc002).count())
+
+    # ------------------------------------------------------------------
+    # productos demo
+    # ------------------------------------------------------------------
+
+    def _seed_productos_demo(self):
+        import math, random, uuid
+        from datetime import datetime, timedelta
+        self._section('📦 Productos Demo (10):')
+
+        # Crear categoría base
+        cat, _ = Categoria.objects.get_or_create(
+            nombre='General',
+            defaults={'descripcion': 'Categoría general'},
+        )
+
+        suc = Sucursal.objects.filter(codigo='SUC-002').first()
+        if not suc:
+            self._log('⚠', 'SUC-002 no encontrada, saltando productos')
+            return
+
+        productos_demo = [
+            ('PROD-001', 'Tornillos M6×30', 30, 20, 15, 0.5, 100),
+            ('PROD-002', 'Tuercas M6', 25, 15, 10, 0.3, 200),
+            ('PROD-003', 'Arandelas planas 6mm', 20, 10, 8, 0.2, 500),
+            ('PROD-004', 'Clavos 2 pulgadas', 35, 25, 20, 1.0, 100),
+            ('PROD-005', 'Pegamento PVC 250ml', 15, 10, 8, 0.8, 12),
+            ('PROD-006', 'Cinta aislante', 10, 10, 10, 0.4, 24),
+            ('PROD-007', 'Bisagras 3"', 20, 15, 5, 0.6, 50),
+            ('PROD-008', 'Empaques goma', 15, 15, 5, 0.3, 200),
+            ('PROD-009', 'Rodamientos 6202', 10, 10, 8, 0.9, 10),
+            ('PROD-010', 'Cables UTP 1m', 25, 15, 5, 0.7, 100),
+        ]
+
+        ubicaciones = list(Ubicacion.objects.filter(idnivel__idestante__idzona__idsucursal=suc))
+        if not ubicaciones:
+            self._log('⚠', 'Sin ubicaciones, saltando inventario')
+            return
+
+        for codigo, nombre, ancho, alto, profundo, peso, unid_presentacion in productos_demo:
+            p, _ = Producto.objects.get_or_create(
+                codigo=codigo,
+                defaults={
+                    'nombre': nombre, 'idcategoria': cat, 'unidad_medida': 'caja',
+                    'peso': peso, 'volumen': ancho * alto * profundo,
+                    'precio_costo': round(peso * 10, 2), 'precio_venta': round(peso * 15, 2),
+                    'stock_minimo': 5, 'stock_maximo': 200,
+                },
+            )
+            pres, _ = PresentacionProducto.objects.get_or_create(
+                idproducto=p, nombre=nombre,
+                defaults={
+                    'tipo': 'caja', 'ancho_cm': ancho, 'alto_cm': alto, 'profundo_cm': profundo,
+                    'unidades_por_presentacion': unid_presentacion,
+                },
+            )
+            lot, _ = Lote.objects.get_or_create(
+                idproducto=p, numero_lote=f'LOTE-{codigo}',
+                defaults={
+                    'fecha_produccion': datetime.now() - timedelta(days=random.randint(10, 90)),
+                    'fecha_vencimiento': datetime.now() + timedelta(days=365),
+                    'cantidad_inicial': 100, 'cantidad_actual': 100,
+                },
+            )
+
+            # Distribuir en 2-4 ubicaciones
+            asignadas = random.sample(ubicaciones, min(random.randint(2, 4), len(ubicaciones)))
+            for ub in asignadas:
+                nivel = ub.idnivel
+                estante = nivel.idestante
+                ct_espacios = Ubicacion.objects.filter(idnivel=nivel).count()
+                ancho_espacio = estante.ancho / max(ct_espacios, 1)
+                columnas = max(1, int(ancho_espacio / max(ancho, 1)))
+                filas = max(1, int(estante.profundidad / max(profundo, 1)))
+                capas = max(1, int(nivel.altura / max(alto, 1)))
+                capacidad = columnas * filas * capas
+                cant = random.randint(max(1, int(capacidad * 0.3)), max(2, int(capacidad * 0.7)))
+                if peso > 0 and ub.capacidadpeso and ub.capacidadpeso > 0:
+                    cant = min(cant, int(float(ub.capacidadpeso) / peso))
+                if cant > 0:
+                    Inventario.objects.get_or_create(
+                        idproducto=p, idlote=lot, idubicacion=ub,
+                        defaults={'cantidad': cant},
+                    )
+                    if ub.estado_ubicacion == 'disponible':
+                        ub.estado_ubicacion = 'ocupada'
+                        ub.save()
+
+        self._log('📦', 'Productos', Producto.objects.count())
+        self._log('📋', 'Presentaciones', PresentacionProducto.objects.count())
+        self._log('🏷', 'Lotes', Lote.objects.count())
+        self._log('📊', 'Inventario', Inventario.objects.count())
 
     # ------------------------------------------------------------------
     # summary
@@ -200,15 +508,22 @@ class Command(BaseCommand):
         self.stdout.write('  RESUMEN DE CARGA')
         self.stdout.write('=' * 60)
         for nombre, modelo in [
-            ('Empresas', Empresa),
+            ('Empresas', Empresa), ('Sucursales', Sucursal),
             ('Permisos', Permiso), ('Roles', Rol), ('Usuarios', Usuario),
+            ('Zonas', Zona), ('Estantes', Estante), ('Niveles', Nivel), ('Ubicaciones', Ubicacion),
+            ('Caminos', Camino), ('NodoRuta', NodoRuta),
+            ('Productos', Producto), ('Presentaciones', PresentacionProducto), ('Lotes', Lote), ('Inventario', Inventario),
         ]:
             count = modelo.objects.count()
             self.stdout.write(f'  {"✅" if count > 0 else "⚠"} {nombre}: {count}')
         self.stdout.write('')
-        self.stdout.write('  🔐 Acceso Superadmin:')
+        self.stdout.write('  🔐 Credenciales de acceso:')
         self.stdout.write('  ─────────────────────────────────')
-        self.stdout.write('  Usuario:       gsantoyoeduardo')
-        self.stdout.write('  Contraseña:    admin123')
-        self.stdout.write('  Nombre:        Eduardo Gines Santoyo')
+        self.stdout.write('  Usuario           Contraseña       Rol')
+        self.stdout.write('  ─────────────────────────────────')
+        self.stdout.write('  gsantoyoeduardo   admin123         Superadmin')
+        self.stdout.write('  gsernaque         supervisor123    Supervisor')
+        self.stdout.write('  sebastianpick     operador123      Operario')
+        self.stdout.write('  mathiaspick       operador123      Operario')
+        self.stdout.write('  barretopicker     operador123      Operario')
         self.stdout.write('  ─────────────────────────────────')

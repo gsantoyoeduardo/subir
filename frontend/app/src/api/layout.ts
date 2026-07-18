@@ -81,6 +81,7 @@ export const nodoRutaService = {
   update: (id: string, data: Record<string, unknown>) => api.put<NodoRuta>(`/api/nodos-ruta/${id}/`, data),
   remove: (id: string) => api.delete(`/api/nodos-ruta/${id}/`),
   generar: (idsucursal: string) => api.post('/api/nodos-ruta/generar/', { idsucursal }),
+  unirNodos: (idsucursal: string) => api.post('/api/nodos-ruta/unir-nodos/', { idsucursal }),
 }
 
 export const aristaRutaService = {

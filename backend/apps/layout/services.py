@@ -10,7 +10,7 @@ import math
 from typing import List, Tuple
 
 from django.db import transaction
-from src.infrastructure.models.layout_model import Estante, NodoRuta, AristaRuta, Zona, Nivel, Ubicacion
+from src.infrastructure.models.layout_model import Estante, NodoRuta, AristaRuta, Zona, Nivel, Ubicacion, Camino
 from src.infrastructure.models.empresa_model import Sucursal
 
 
@@ -269,3 +269,64 @@ def generar_grafo_rutas(idsucursal: str) -> dict:
         'nodos_creados': len(nodos_list),
         'aristas_creadas': 0,
     }
+
+
+def unir_nodos_a_caminos(idsucursal: str) -> dict:
+    """Conecta cada NodoRuta al segmento de Camino más cercano."""
+    sucursal = Sucursal.objects.get(pk=idsucursal)
+
+    with transaction.atomic():
+        nodos = list(NodoRuta.objects.filter(idsucursal=sucursal))
+        caminos = list(Camino.objects.filter(idsucursal=sucursal))
+
+        if not caminos:
+            return {'conexiones_creadas': 0}
+
+        # Borrar aristas existentes
+        AristaRuta.objects.filter(idnodo_origen__idsucursal=sucursal).delete()
+        # Borrar nodos manuales (de proyección anterior)
+        NodoRuta.objects.filter(idsucursal=sucursal, tipo='manual').delete()
+
+        conexiones = 0
+        for nodo in nodos:
+            mejor_dist = float('inf')
+            mejor_px, mejor_py = 0, 0
+
+            for camino in caminos:
+                pts = camino.puntos
+                if not pts or not isinstance(pts, list):
+                    continue
+                for si, seg in enumerate(pts):
+                    if not seg or not isinstance(seg, dict):
+                        continue
+                    cx, cy = seg.get('x', 0), seg.get('y', 0)
+                    conexiones_seg = seg.get('conexiones', [])
+                    for ci in conexiones_seg:
+                        target = pts[ci] if ci < len(pts) and pts[ci] else None
+                        if not target:
+                            continue
+                        tx, ty = target.get('x', 0), target.get('y', 0)
+                        dx, dy = tx - cx, ty - cy
+                        seg_len = math.sqrt(dx*dx + dy*dy) or 1
+                        t = max(0, min(1, ((nodo.x - cx) * dx + (nodo.y - cy) * dy) / (seg_len * seg_len)))
+                        px = cx + dx * t
+                        py = cy + dy * t
+                        dist = math.sqrt((nodo.x - px) ** 2 + (nodo.y - py) ** 2)
+                        if dist < mejor_dist:
+                            mejor_dist = dist
+                            mejor_px, mejor_py = int(px), int(py)
+
+            if mejor_dist < 1000:
+                pt = NodoRuta.objects.create(
+                    idsucursal=sucursal,
+                    x=mejor_px, y=mejor_py,
+                    tipo='manual',
+                )
+                AristaRuta.objects.create(
+                    idnodo_origen=nodo,
+                    idnodo_destino=pt,
+                    peso=round(mejor_dist, 2),
+                )
+                conexiones += 1
+
+    return {'conexiones_creadas': conexiones}

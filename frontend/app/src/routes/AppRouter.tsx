@@ -3,17 +3,12 @@ import { useAuthStore } from '../store/authStore'
 import Layout from '../components/Layout'
 import LoginPage from '../pages/LoginPage'
 import DashboardPage from '../pages/DashboardPage'
-import SucursalesPage from '../pages/sucursales/SucursalesPage'
-import AlmacenesPage from '../pages/almacenes/AlmacenesPage'
 import UsuariosPage from '../pages/usuarios/UsuariosPage'
-import RolesPage from '../pages/roles/RolesPage'
-import PermisosPage from '../pages/permisos/PermisosPage'
-import LayoutPage from '../pages/layout/LayoutPage'
-import NodosPage from '../pages/layout/NodosPage'
-import RutasPage from '../pages/layout/RutasPage'
+import InfraestructuraPage from '../pages/infraestructura/InfraestructuraPage'
 import InventarioPage from '../pages/inventario/InventarioPage'
 import PickingPage from '../pages/picking/PickingPage'
 import TransferenciaPage from '../pages/transferencias/TransferenciaPage'
+import ReportesPage from '../pages/reportes/ReportesPage'
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
@@ -34,17 +29,12 @@ export default function AppRouter() {
           }
         >
           <Route index element={<DashboardPage />} />
-          <Route path="sucursales" element={<SucursalesPage />} />
-          <Route path="almacenes" element={<AlmacenesPage />} />
+          <Route path="infraestructura" element={<InfraestructuraPage />} />
           <Route path="usuarios" element={<UsuariosPage />} />
-          <Route path="roles" element={<RolesPage />} />
-          <Route path="permisos" element={<PermisosPage />} />
-          <Route path="layout" element={<LayoutPage />} />
-          <Route path="nodos" element={<NodosPage />} />
-          <Route path="rutas" element={<RutasPage />} />
           <Route path="inventario" element={<InventarioPage />} />
           <Route path="picking" element={<PickingPage />} />
           <Route path="transferencias" element={<TransferenciaPage />} />
+          <Route path="reportes" element={<ReportesPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

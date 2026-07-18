@@ -1,5 +1,5 @@
 ﻿import api from './axios'
-import type { Categoria, Producto, Lote, InventarioItem, KardexItem, PickingResult, ApiListResponse } from '../types'
+import type { Categoria, Producto, Lote, InventarioItem, KardexItem, PickingResult, PresentacionProducto, ApiListResponse } from '../types'
 
 export const categoriaService = {
   list: (raiz?: boolean) => api.get<ApiListResponse<Categoria>>('/api/categorias/', { params: raiz ? { raiz: 'true' } : {} }),
@@ -46,4 +46,11 @@ export const inventarioService = {
 
 export const kardexService = {
   list: (idproducto?: string, tipo?: string) => api.get<ApiListResponse<KardexItem>>('/api/kardex/', { params: { idproducto, tipo } }),
+}
+
+export const presentacionService = {
+  list: (idproducto?: string) => api.get<ApiListResponse<PresentacionProducto>>('/api/presentaciones/', { params: idproducto ? { idproducto } : {} }),
+  create: (data: Record<string, unknown>) => api.post<PresentacionProducto>('/api/presentaciones/', data),
+  update: (id: string, data: Record<string, unknown>) => api.put<PresentacionProducto>(`/api/presentaciones/${id}/`, data),
+  remove: (id: string) => api.delete(`/api/presentaciones/${id}/`),
 }

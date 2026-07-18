@@ -302,6 +302,18 @@ export interface Producto {
   stock_total?: number
 }
 
+export interface PresentacionProducto {
+  idpresentacion: string
+  idproducto: string
+  nombre: string
+  tipo: 'unidad' | 'caja' | 'pallet' | 'otro'
+  ancho_cm: number
+  alto_cm: number
+  profundo_cm: number
+  unidades_por_presentacion: number | null
+  estado: boolean
+}
+
 export interface Lote {
   idlote: string
   idproducto: string

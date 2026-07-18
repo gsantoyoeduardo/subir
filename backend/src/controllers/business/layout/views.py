@@ -13,7 +13,7 @@ from src.infrastructure.serializers.layout_serializer import (
     CaminoSerializer,
 )
 from src.application.layout.layout_service import RutaService
-from apps.layout.services import generar_grafo_rutas
+from apps.layout.services import generar_grafo_rutas, unir_nodos_a_caminos
 
 
 class TipoZonaViewSet(viewsets.ReadOnlyModelViewSet):
@@ -168,6 +168,17 @@ class NodoRutaViewSet(viewsets.ModelViewSet):
             return Response({'error': 'idsucursal es requerido'}, status=status.HTTP_400_BAD_REQUEST)
         try:
             result = generar_grafo_rutas(idsucursal)
+            return Response(result)
+        except Exception as e:
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    @action(detail=False, methods=['post'], url_path='unir-nodos')
+    def unir_nodos(self, request):
+        idsucursal = request.data.get('idsucursal')
+        if not idsucursal:
+            return Response({'error': 'idsucursal es requerido'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            result = unir_nodos_a_caminos(idsucursal)
             return Response(result)
         except Exception as e:
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

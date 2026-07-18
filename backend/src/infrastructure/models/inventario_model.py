@@ -92,6 +92,34 @@ class Producto(AuditableBaseModel):
         return f"{self.codigo} — {self.nombre}"
 
 
+class PresentacionProducto(AuditableBaseModel):
+    """Presentación de un producto (unidad, caja, pallet, etc.) con dimensiones físicas."""
+    TIPO_CHOICES = [
+        ('unidad', 'Unidad'),
+        ('caja', 'Caja'),
+        ('pallet', 'Pallet'),
+        ('otro', 'Otro'),
+    ]
+    idpresentacion = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    idproducto = models.ForeignKey(Producto, on_delete=models.CASCADE, related_name='presentaciones', db_column='idproducto')
+    nombre = models.CharField(max_length=100)
+    tipo = models.CharField(max_length=20, choices=TIPO_CHOICES, default='unidad')
+    ancho_cm = models.DecimalField(max_digits=10, decimal_places=2)
+    alto_cm = models.DecimalField(max_digits=10, decimal_places=2)
+    profundo_cm = models.DecimalField(max_digits=10, decimal_places=2)
+    unidades_por_presentacion = models.IntegerField(null=True, blank=True)
+
+    class Meta:
+        app_label = 'inventario'
+        db_table = 'presentacion_producto'
+        verbose_name = 'Presentación de Producto'
+        verbose_name_plural = 'Presentaciones de Producto'
+        unique_together = ('idproducto', 'nombre')
+
+    def __str__(self):
+        return f"{self.nombre} ({self.tipo}) — {self.idproducto.nombre}"
+
+
 class Lote(AuditableBaseModel):
     """Representa un lote de producción de un producto.
 

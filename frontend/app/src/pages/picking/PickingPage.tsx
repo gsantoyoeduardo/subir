@@ -12,36 +12,50 @@ import type { Almacen, Producto, OrdenPicking, DetallePickingItem } from '../../
 import PickingGuiado from './PickingGuiado'
 import PickingSupervisor from './PickingSupervisor'
 
-type TabView = 'panel' | 'ordenes' | 'detalles' | 'guiado' | 'supervisor'
+type TabView = 'home' | 'panel' | 'ordenes' | 'detalles' | 'guiado' | 'supervisor'
 
-/**
- * Página de Picking.
- * Contiene 3 vistas con pestañas:
- *   - Panel Kanban: tablero visual con columnas por estado (pendiente, en_proceso, completado, cancelado).
- *   - Órdenes: tabla ABM de órdenes de picking.
- *   - Detalles: tabla de detalle de productos por orden.
- *
- * Estado compartido: ninguna (cada subcomponente maneja su propio estado).
- */
+const navItems: { key: TabView; label: string; icon: string; desc: string; color: string }[] = [
+  { key: 'panel', label: 'Kanban', icon: '📋', desc: 'Tablero visual por estado', color: 'from-blue-500 to-indigo-500' },
+  { key: 'ordenes', label: 'Órdenes', icon: '📝', desc: 'Crear y gestionar órdenes', color: 'from-emerald-500 to-teal-500' },
+  { key: 'detalles', label: 'Detalles', icon: '🔍', desc: 'Productos por orden', color: 'from-amber-500 to-orange-500' },
+  { key: 'guiado', label: 'Guiado', icon: '🧭', desc: 'Recolección paso a paso', color: 'from-violet-500 to-purple-500' },
+  { key: 'supervisor', label: 'Supervisor', icon: '📊', desc: 'Avance en tiempo real', color: 'from-rose-500 to-pink-500' },
+]
+
 export default function PickingPage() {
-  const [view, setView] = useState<TabView>('panel')
+  const [view, setView] = useState<TabView>('home')
+
+  if (view === 'home') {
+    return (
+      <div>
+        <h1 className="text-2xl font-bold text-gray-800 mb-2">Picking</h1>
+        <p className="text-sm text-slate-500 mb-6">Selecciona una sección para comenzar</p>
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+          {navItems.map((item) => (
+            <button key={item.key} onClick={() => setView(item.key)} className="bg-white/70 backdrop-blur-xl border border-white/40 rounded-2xl p-5 text-left hover:shadow-lg hover:-translate-y-1 transition-all duration-200 shadow-[0_4px_16px_rgba(0,0,0,0.06)] group">
+              <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${item.color} flex items-center justify-center text-white text-lg mb-3 shadow-md group-hover:scale-110 transition-transform`}>
+                {item.icon}
+              </div>
+              <h3 className="font-semibold text-gray-800 text-sm mb-1">{item.label}</h3>
+              <p className="text-[11px] text-slate-400 leading-tight">{item.desc}</p>
+            </button>
+          ))}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div>
-      {/* Barra de pestañas */}
-      <div className="flex gap-2 mb-4">
-        {[
-          { key: 'panel', label: 'Panel Kanban' },
-          { key: 'ordenes', label: 'Órdenes' },
-          { key: 'detalles', label: 'Detalles' },
-          { key: 'guiado', label: '🧭 Guiado' },
-          { key: 'supervisor', label: '📊 Supervisor' },
-        ].map((tab) => (
-          <button key={tab.key} onClick={() => setView(tab.key as TabView)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition ${view === tab.key ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
-            {tab.label}
-          </button>
-        ))}
+      <div className="flex items-center gap-3 mb-4">
+        <button onClick={() => setView('home')} className="px-3 py-1.5 text-xs font-medium text-slate-500 bg-white/70 backdrop-blur rounded-xl border border-white/40 hover:bg-white hover:text-slate-700 transition-colors shadow-sm">← Volver</button>
+        <div className="flex gap-1.5 bg-white/40 backdrop-blur rounded-xl border border-white/40 p-1 shadow-sm">
+          {navItems.map((item) => (
+            <button key={item.key} onClick={() => setView(item.key)} className={`px-3 py-1.5 text-[11px] font-medium rounded-lg transition-all ${view === item.key ? 'bg-blue-600 text-white shadow-md' : 'text-slate-500 hover:bg-white/60 hover:text-slate-700'}`}>
+              {item.label}
+            </button>
+          ))}
+        </div>
       </div>
       {view === 'panel' && <KanbanPanel />}
       {view === 'ordenes' && <OrdenesABM />}
