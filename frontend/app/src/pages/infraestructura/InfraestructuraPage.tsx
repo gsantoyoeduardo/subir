@@ -180,6 +180,11 @@ export default function InfraestructuraPage() {
   const [drawing, setDrawing] = useState(false)
   const [edges, setEdges] = useState<Edge[]>([])
   const [savedEdges, setSavedEdges] = useState<Edge[]>([])
+  const [zoom, setZoom] = useState(1)
+  const [userPanX, setUserPanX] = useState(0)
+  const [userPanY, setUserPanY] = useState(0)
+  const [dragging, setDragging] = useState(false)
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 })
   const [currentDir, setCurrentDir] = useState<Direction>('right')
   const [currentDist, setCurrentDist] = useState('')
   const [borderColor, setBorderColor] = useState('#10b981')
@@ -213,8 +218,17 @@ export default function InfraestructuraPage() {
   const toast = useToastStore()
 
   const [caminosMode, setCaminosMode] = useState(false)
-  const [caminoPuntos, setCaminoPuntos] = useState<{ x: number; y: number }[]>([])
+  const [caminoPuntos, setCaminoPuntos] = useState<{ x: number; y: number; conexiones: number[] }[]>([])
   const [caminos, setCaminos] = useState<Camino[]>([])
+  const [caminoOffsetX, setCaminoOffsetX] = useState(0)
+  const [caminoOffsetY, setCaminoOffsetY] = useState(0)
+  const [caminoStarted, setCaminoStarted] = useState(false)
+  const [caminoNextX, setCaminoNextX] = useState(0)
+  const [caminoNextY, setCaminoNextY] = useState(0)
+  const [caminoSelectedIndex, setCaminoSelectedIndex] = useState(-1)
+  const [caminoSeguir, setCaminoSeguir] = useState(true)
+  const [caminoGrosor, setCaminoGrosor] = useState(savedWidth)
+  const [caminoSubMode, setCaminoSubMode] = useState<string | null>(null)
 
   const [puertaMode, setPuertaMode] = useState(false)
   const [puertaZonaId, setPuertaZonaId] = useState('')
@@ -531,11 +545,62 @@ export default function InfraestructuraPage() {
   const cancelNodos = () => { setNodosMode(false) }
 
   const openCaminos = () => {
-    setCaminosMode(true); setCaminoPuntos([])
+    setCaminosMode(true); setCaminoPuntos([]); setCaminoStarted(false); setCaminoSelectedIndex(-1); setCaminoSeguir(true)
+    setCaminoOffsetX(0); setCaminoOffsetY(0)
     setEstanteMode(false); setNodosMode(false); setPuertaMode(false); setZonaMode(false); setZonaDrawing(false)
     setShowForm(false); setDrawing(false); setEdges([])
   }
-  const cancelCaminos = () => { setCaminosMode(false); setCaminoPuntos([]) }
+  const cancelCaminos = () => { setCaminosMode(false); setCaminoPuntos([]); setCaminoStarted(false); setCaminoSelectedIndex(-1) }
+
+  const iniciarCamino = () => {
+    if (!selectedZona || !selectedZona.perimetro?.puntos || selectedZona.perimetro.puntos.length < 2) return
+    const zBB = bbox(selectedZona.perimetro.puntos.map((p: number[]) => ({ x: p[0], y: p[1] })))
+    const origin = { x: zBB.minX + caminoOffsetX * MTS, y: zBB.minY + caminoOffsetY * MTS }
+    setCaminoPuntos([{ x: origin.x, y: origin.y, conexiones: [] }])
+    setCaminoSelectedIndex(0)
+    setCaminoNextX(caminoOffsetX)
+    setCaminoNextY(caminoOffsetY)
+    setCaminoSeguir(true)
+    setCaminoStarted(true)
+  }
+
+  const agregarPuntoCamino = () => {
+    if (!selectedZona || !selectedZona.perimetro?.puntos || selectedZona.perimetro.puntos.length < 2 || caminoSelectedIndex < 0) return
+    const zBB = bbox(selectedZona.perimetro.puntos.map((p: number[]) => ({ x: p[0], y: p[1] })))
+    const newX = zBB.minX + caminoNextX * MTS
+    const newY = zBB.minY + caminoNextY * MTS
+    const newIndex = caminoPuntos.length
+    if (caminoSeguir) {
+      const sel = caminoPuntos[caminoSelectedIndex]
+      const dx = Math.abs(newX - sel.x)
+      const dy = Math.abs(newY - sel.y)
+      const snapped = dy > dx ? { x: sel.x, y: newY } : { x: newX, y: sel.y }
+      setCaminoPuntos(prev => {
+        const updated = [...prev]
+        updated[caminoSelectedIndex] = { ...updated[caminoSelectedIndex], conexiones: [...updated[caminoSelectedIndex].conexiones, newIndex] }
+        updated.push({ x: snapped.x, y: snapped.y, conexiones: [caminoSelectedIndex] })
+        return updated
+      })
+      setCaminoSelectedIndex(newIndex)
+      setCaminoNextX((snapped.x - zBB.minX) / MTS)
+      setCaminoNextY((snapped.y - zBB.minY) / MTS)
+    } else {
+      setCaminoPuntos(prev => [...prev, { x: Math.round(newX), y: Math.round(newY), conexiones: [] }])
+      setCaminoSelectedIndex(newIndex)
+      setCaminoNextX(caminoNextX)
+      setCaminoNextY(caminoNextY)
+      setCaminoSeguir(true)
+    }
+  }
+
+  const selectCaminoPoint = (index: number) => {
+    setCaminoSelectedIndex(index)
+    if (!selectedZona || !selectedZona.perimetro?.puntos || selectedZona.perimetro.puntos.length < 2) return
+    const zBB = bbox(selectedZona.perimetro.puntos.map((p: number[]) => ({ x: p[0], y: p[1] })))
+    const pt = caminoPuntos[index]
+    setCaminoNextX((pt.x - zBB.minX) / MTS)
+    setCaminoNextY((pt.y - zBB.minY) / MTS)
+  }
 
   const findFreePosition = (zonaId: string, anchoM: number, profundidadM: number, excludeId?: string): { x: number; y: number } => {
     const zona = zonasHijas.find(z => z.idzona === zonaId)
@@ -877,7 +942,7 @@ export default function InfraestructuraPage() {
   }
 
   const handleSvgClickCamino = (e: React.MouseEvent<SVGSVGElement>) => {
-    if (!svgRef.current) return
+    if (!svgRef.current || !caminoStarted) return
     const rect = svgRef.current.getBoundingClientRect()
     const x = (e.clientX - rect.left - panX) / scale
     const y = (e.clientY - rect.top - panY) / scale
@@ -941,6 +1006,36 @@ export default function InfraestructuraPage() {
     const cx = (bb.minX + bb.maxX) / 2; const cy = (bb.minY + bb.maxY) / 2
     return { panX: cw / 2 - cx * s, panY: ch / 2 - cy * s, scale: s }
   }, [allPoints, selectedEstante])
+
+  const panXRef = useRef(panX)
+  panXRef.current = panX
+  const panYRef = useRef(panY)
+  panYRef.current = panY
+  const zoomRef = useRef(zoom)
+  zoomRef.current = zoom
+  const userPanXRef = useRef(userPanX)
+  userPanXRef.current = userPanX
+  const userPanYRef = useRef(userPanY)
+  userPanYRef.current = userPanY
+
+  useEffect(() => {
+    const el = svgRef.current
+    if (!el) return
+    const handler = (e: WheelEvent) => {
+      e.preventDefault()
+      const rect = el.getBoundingClientRect()
+      const mx = e.clientX - rect.left
+      const my = e.clientY - rect.top
+      const factor = e.deltaY > 0 ? 0.9 : 1.1
+      const newZoom = Math.max(0.2, Math.min(5, zoomRef.current * factor))
+      const ratio = newZoom / zoomRef.current
+      setUserPanX(prev => mx - ratio * (mx - prev - panXRef.current) - panXRef.current)
+      setUserPanY(prev => my - ratio * (my - prev - panYRef.current) - panYRef.current)
+      setZoom(newZoom)
+    }
+    el.addEventListener('wheel', handler, { passive: false })
+    return () => el.removeEventListener('wheel', handler)
+  }, [])
 
   const sucSvgPoints = useMemo(() => {
     const pts = edgesToPoints(savedEdges)
@@ -1173,9 +1268,21 @@ export default function InfraestructuraPage() {
           <div className="w-full h-full p-3">
             <svg
               ref={svgRef}
-              className={`absolute inset-0 w-full h-full overflow-visible ${puertaMode ? 'cursor-crosshair' : drawing || zonaDrawing ? 'pointer-events-none' : 'cursor-pointer'}`}
-              style={selectedEstante ? {} : { transform: `translate(${panX}px, ${panY}px) scale(${scale})`, transformOrigin: '0 0' }}
-              onClick={puertaMode ? handleSvgClick : caminosMode ? handleSvgClickCamino : undefined}
+              className={`absolute inset-0 w-full h-full overflow-visible ${puertaMode || caminoStarted ? 'cursor-crosshair' : drawing || zonaDrawing ? 'pointer-events-none' : 'cursor-pointer'}`}
+              style={selectedEstante ? {} : { transform: `translate(${panX + userPanX}px, ${panY + userPanY}px) scale(${scale * zoom})`, transformOrigin: '0 0' }}
+              onClick={puertaMode ? handleSvgClick : undefined}
+              onMouseDown={(e) => {
+                if (puertaMode || (caminosMode && caminoStarted)) return
+                setDragging(true)
+                setDragStart({ x: e.clientX - userPanX, y: e.clientY - userPanY })
+              }}
+              onMouseMove={(e) => {
+                if (!dragging) return
+                setUserPanX(e.clientX - dragStart.x)
+                setUserPanY(e.clientY - dragStart.y)
+              }}
+              onMouseUp={() => setDragging(false)}
+              onMouseLeave={() => setDragging(false)}
             >
               {selectedEstante && !estanteDetailLoading ? (() => {
                 const cw = canvasRef.current?.clientWidth ?? 800
@@ -1277,9 +1384,6 @@ export default function InfraestructuraPage() {
               {drawing && (
                 <>
                   <polyline points={edgesToPoints(edges).map(p => `${p.x},${p.y}`).join(' ')} fill="none" stroke={borderColor} strokeWidth={borderWidth / scale} strokeLinejoin="round" />
-                  {edgesToPoints(edges).map((p, i) => (
-                    <circle key={i} cx={p.x} cy={p.y} r={4 / scale} fill={i === 0 ? '#3b82f6' : borderColor} stroke="white" strokeWidth={1.5 / scale} />
-                  ))}
                 </>
               )}
               {sucSvgPoints && !zonaDrawing && !zonaMode && !showForm && (
@@ -1359,9 +1463,6 @@ export default function InfraestructuraPage() {
                     )
                   })}
                   <polyline points={sucSvgPoints} fill="none" stroke={displayColor} strokeWidth={displayWidth / scale} strokeLinejoin="round" />
-                  {edgesToPoints(displayEdges).map((p, i) => (
-                    <circle key={i} cx={p.x} cy={p.y} r={4 / scale} fill={i === 0 ? '#3b82f6' : displayColor} stroke="white" strokeWidth={1.5 / scale} />
-                  ))}
                   {zonasHijas.map((z) => {
                     const pts = z.perimetro
                     if (!pts || !Array.isArray(pts.puntos) || pts.puntos.length < 2) return null
@@ -1566,9 +1667,10 @@ export default function InfraestructuraPage() {
                         y1={origen.y}
                         x2={destino.x}
                         y2={destino.y}
-                        stroke="#f59e0b"
+                        stroke={savedColor}
                         strokeWidth={0.8 / scale}
                         opacity={0.5}
+                        strokeDasharray={`${3 / scale},${3 / scale}`}
                       />
                     )
                   })}
@@ -1593,21 +1695,61 @@ export default function InfraestructuraPage() {
                   )})}
                 </g>
               )}
-              {/* Caminos dibujados */}
+              {/* Caminos dibujados (ya guardados) */}
               {caminos.map((c) => {
-                const pts = (c.puntos || []).map((p: number[]) => `${p[0]},${p[1]}`).join(' ')
-                if (!pts) return null
-                return <polyline key={c.idcamino} points={pts} fill="none" stroke={c.color || '#f59e0b'} strokeWidth={(c.grosor || 3) / scale} strokeLinejoin="round" strokeLinecap="round" opacity={0.8} />
+                const pts = Array.isArray(c.puntos) ? c.puntos : []
+                return pts.map((seg: any, si: number) => {
+                  if (!seg) return null
+                  const px = typeof seg.x === 'number' ? seg.x : seg[0]
+                  const py = typeof seg.y === 'number' ? seg.y : seg[1]
+                  if (!seg.conexiones) return null
+                  return seg.conexiones.map((ci: number) => {
+                    const target = pts[ci]
+                    if (!target) return null
+                    const tx = typeof target.x === 'number' ? target.x : target[0]
+                    const ty = typeof target.y === 'number' ? target.y : target[1]
+                    return <line key={`${c.idcamino}-${si}-${ci}`} x1={px} y1={py} x2={tx} y2={ty} stroke={c.color || savedColor} strokeWidth={c.grosor || savedWidth} strokeLinecap="round" strokeDasharray={`${(c.grosor || savedWidth) * 3},${(c.grosor || savedWidth) * 3}`} opacity={0.8} />
+                  })
+                })
               })}
+              {/* Preview del origen del camino (antes de iniciar) */}
+              {caminosMode && !caminoStarted && (() => {
+                if (!selectedZona || !selectedZona.perimetro?.puntos || selectedZona.perimetro.puntos.length < 2) return null
+                const zBB = bbox(selectedZona.perimetro.puntos.map((p: number[]) => ({ x: p[0], y: p[1] })))
+                const origin = { x: zBB.minX + caminoOffsetX * MTS, y: zBB.minY + caminoOffsetY * MTS }
+                return <circle cx={origin.x} cy={origin.y} r={5 / scale} fill="#22c55e" stroke="white" strokeWidth={1.5 / scale} />
+              })()}
               {/* Preview del camino siendo dibujado */}
-              {caminosMode && caminoPuntos.length > 0 && (
-                <>
-                  <polyline points={caminoPuntos.map(p => `${p.x},${p.y}`).join(' ')} fill="none" stroke="#f59e0b" strokeWidth={3 / scale} strokeLinecap="round" strokeDasharray={`${6 / scale},${4 / scale}`} />
-                  {caminoPuntos.map((p, i) => (
-                    <circle key={i} cx={p.x} cy={p.y} r={4 / scale} fill={i === 0 ? '#22c55e' : '#f59e0b'} stroke="white" strokeWidth={1.5 / scale} />
-                  ))}
-                </>
-              )}
+              {caminosMode && caminoPuntos.length > 0 &&
+                caminoPuntos.map((p, i) =>
+                  p.conexiones.map(ci => {
+                    const target = caminoPuntos[ci]
+                    if (!target) return null
+                    return <line key={`cp-${i}-${ci}`} x1={p.x} y1={p.y} x2={target.x} y2={target.y} stroke={savedColor} strokeWidth={caminoGrosor} strokeLinecap="round" strokeDasharray={`${caminoGrosor * 3},${caminoGrosor * 3}`} />
+                  })
+                )
+              }
+              {caminosMode && caminoPuntos.length > 0 && caminoPuntos.map((p, i) => (
+                <circle key={i} cx={p.x} cy={p.y} r={4 / scale} fill={i === caminoSelectedIndex ? '#ef4444' : i === 0 ? '#22c55e' : savedColor} stroke="white" strokeWidth={1.5 / scale} onClick={(ev) => { ev.stopPropagation(); if (caminoStarted) selectCaminoPoint(i) }} style={caminoStarted ? { cursor: 'pointer' } : undefined} />
+              ))}
+              {/* Preview del siguiente punto */}
+              {caminosMode && caminoStarted && caminoSelectedIndex >= 0 && (() => {
+                if (!selectedZona || !selectedZona.perimetro?.puntos || selectedZona.perimetro.puntos.length < 2) return null
+                const zBB = bbox(selectedZona.perimetro.puntos.map((p: number[]) => ({ x: p[0], y: p[1] })))
+                const sel = caminoPuntos[caminoSelectedIndex]
+                if (!sel) return null
+                const px = zBB.minX + caminoNextX * MTS
+                const py = zBB.minY + caminoNextY * MTS
+                const dx = Math.abs(px - sel.x)
+                const dy = Math.abs(py - sel.y)
+                const snapped = dy > dx ? { x: sel.x, y: py } : { x: px, y: sel.y }
+                return (
+                  <>
+                    <line x1={sel.x} y1={sel.y} x2={snapped.x} y2={snapped.y} stroke={savedColor} strokeWidth={Math.max(2, caminoGrosor - 2)} strokeDasharray={`${Math.max(2, caminoGrosor - 2) * 3},${Math.max(2, caminoGrosor - 2) * 3}`} />
+                    <circle cx={snapped.x} cy={snapped.y} r={4 / scale} fill={savedColor} stroke="white" strokeWidth={1.5 / scale} opacity={0.7} />
+                  </>
+                )
+              })()}
                 </>)}
             </svg>
             {hoveredUbicacionDetail && createPortal(
@@ -1854,37 +1996,115 @@ export default function InfraestructuraPage() {
 
           ) : caminosMode ? (
             <>
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 select-none text-center">Dibujar caminos</span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 select-none text-center">Caminos</span>
               <div className="border-t border-slate-200 pt-3 flex flex-col gap-2">
-                <p className="text-[11px] text-slate-500">Click en el mapa para agregar puntos. El sistema endereza las líneas (H o V).</p>
-                {caminoPuntos.length > 0 && (
-                  <div className="text-xs text-slate-500 bg-slate-50 rounded-lg p-2">
-                    {caminoPuntos.length} punto{caminoPuntos.length > 1 ? 's' : ''}
-                  </div>
-                )}
-                <button onClick={async () => {
-                  if (caminoPuntos.length < 2 || !selected) return
-                  try {
-                    await caminoService.create({
-                      idsucursal: selected,
-                      puntos: caminoPuntos.map(p => [Math.round(p.x), Math.round(p.y)]),
-                      color: '#f59e0b',
-                      grosor: 3,
-                    })
-                    const res = await caminoService.list(selected)
-                    setCaminos((res.data?.results ?? res.data ?? []) as Camino[])
-                    setCaminoPuntos([])
-                    toast.addToast('success', 'Camino guardado')
-                  } catch (e: any) {
-                    toast.addToast('error', 'Error al guardar camino')
-                  }
-                }} disabled={caminoPuntos.length < 2} className="w-full py-2 text-sm font-medium text-white bg-amber-500 rounded-xl hover:bg-amber-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
-                  Guardar camino
-                </button>
-                <button onClick={() => setCaminoPuntos(prev => prev.slice(0, -1))} disabled={caminoPuntos.length === 0} className="w-full py-1.5 text-xs font-medium text-slate-500 bg-slate-100 rounded-xl hover:bg-slate-200 disabled:opacity-50 transition-colors">
-                  Deshacer último punto
-                </button>
-                <button onClick={cancelCaminos} className="w-full py-1.5 text-xs font-medium text-slate-500 bg-slate-100 rounded-xl hover:bg-slate-200 transition-colors">Cancelar</button>
+                {!caminoSubMode ? (
+                  <>
+                    <button onClick={() => setCaminoSubMode('dibujar')} className="w-full py-2 text-sm font-medium text-white bg-amber-500 rounded-xl hover:bg-amber-600 transition-colors">
+                      Registrar camino
+                    </button>
+                    <button onClick={async () => {
+                      if (!selected) return
+                      try {
+                        const res = await nodoRutaService.unirNodos(selected)
+                        const [nodoRes, aristaRes] = await Promise.all([
+                          nodoRutaService.list(selected),
+                          aristaRutaService.list(selected),
+                        ])
+                        setNodosRuta((nodoRes.data?.results ?? nodoRes.data ?? []) as NodoRuta[])
+                        setAristasRuta((aristaRes.data?.results ?? aristaRes.data ?? []) as AristaRuta[])
+                        toast.addToast('success', `${res.data?.conexiones_creadas ?? 'Nodos'} conexiones creadas`)
+                      } catch (e: any) {
+                        toast.addToast('error', 'Error al unir nodos')
+                      }
+                    }} disabled={!selected || nodosRuta.length === 0 || caminos.length === 0} className="w-full py-2 text-sm font-medium text-amber-600 bg-amber-50 rounded-xl hover:bg-amber-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                      Unir nodos a caminos
+                    </button>
+                    <button onClick={cancelCaminos} className="w-full py-1.5 text-xs font-medium text-slate-500 bg-slate-100 rounded-xl hover:bg-slate-200 transition-colors">Cancelar</button>
+                  </>
+                ) : caminoSubMode === 'dibujar' ? (
+                  <>
+                    {!caminoStarted ? (
+                      <>
+                        <div className="border-b border-slate-100 pb-2">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Posición inicial (m)</span>
+                          <label className="text-[10px] font-semibold text-slate-400 block mb-0.5">Desde el borde izquierdo</label>
+                          <input type="number" min="0" step="0.5" value={caminoOffsetX} onChange={e => setCaminoOffsetX(Math.max(0, parseFloat(e.target.value) || 0))} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-400 mb-2" />
+                          <label className="text-[10px] font-semibold text-slate-400 block mb-0.5">Desde el borde superior</label>
+                          <input type="number" min="0" step="0.5" value={caminoOffsetY} onChange={e => setCaminoOffsetY(Math.max(0, parseFloat(e.target.value) || 0))} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-400" />
+                        </div>
+                        <button onClick={iniciarCamino} className="w-full py-2 text-sm font-medium text-white bg-amber-500 rounded-xl hover:bg-amber-600 transition-colors">
+                          Iniciar camino
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <div className="text-xs text-slate-500 bg-slate-50 rounded-lg p-2">
+                          {caminoPuntos.length} punto{caminoPuntos.length > 1 ? 's' : ''}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] font-semibold text-slate-400">Grosor:</span>
+                          <input type="number" min="2" max="30" value={caminoGrosor} onChange={e => setCaminoGrosor(Math.max(2, parseInt(e.target.value) || 2))} className="w-16 px-2 py-1 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-400" />
+                          <span className="text-[10px] text-slate-400">px</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] text-slate-500">¿Seguir el camino?</span>
+                          <button onClick={() => setCaminoSeguir(!caminoSeguir)} className={`px-3 py-1 text-[10px] font-medium rounded-full transition-colors ${caminoSeguir ? 'bg-amber-100 text-amber-700 border border-amber-300' : 'bg-slate-100 text-slate-500 border border-slate-200'}`}>
+                            {caminoSeguir ? 'Sí' : 'No'}
+                          </button>
+                        </div>
+                        <div className="border-t border-slate-100 pt-2">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Siguiente punto (m)</span>
+                          <label className="text-[10px] font-semibold text-slate-400 block mb-0.5">X (desde borde izquierdo)</label>
+                          <input type="number" min="0" step="0.5" value={caminoNextX} onChange={e => setCaminoNextX(Math.max(0, parseFloat(e.target.value) || 0))} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-400 mb-2" />
+                          <label className="text-[10px] font-semibold text-slate-400 block mb-0.5">Y (desde borde superior)</label>
+                          <input type="number" min="0" step="0.5" value={caminoNextY} onChange={e => setCaminoNextY(Math.max(0, parseFloat(e.target.value) || 0))} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-400" />
+                        </div>
+                        <button onClick={agregarPuntoCamino} className="w-full py-2 text-sm font-medium text-white bg-amber-500 rounded-xl hover:bg-amber-600 transition-colors">
+                          Agregar punto
+                        </button>
+                        <button onClick={async () => {
+                          if (caminoPuntos.length < 1 || !selected) return
+                          try {
+                            await caminoService.create({
+                              idsucursal: selected,
+                              puntos: caminoPuntos.map(p => ({ x: Math.round(p.x), y: Math.round(p.y), conexiones: p.conexiones })),
+                              color: savedColor,
+                              grosor: caminoGrosor,
+                            })
+                            const res = await caminoService.list(selected)
+                            setCaminos((res.data?.results ?? res.data ?? []) as Camino[])
+                            setCaminoPuntos([])
+                            setCaminoStarted(false)
+                            setCaminoSelectedIndex(-1)
+                            toast.addToast('success', 'Camino guardado')
+                          } catch (e: any) {
+                            toast.addToast('error', 'Error al guardar camino')
+                          }
+                        }} disabled={caminoPuntos.length < 1} className="w-full py-2 text-sm font-medium text-white bg-amber-500 rounded-xl hover:bg-amber-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                          Guardar camino
+                        </button>
+                        <button onClick={() => {
+                          if (caminoPuntos.length < 1) return
+                          const lastIdx = caminoPuntos.length - 1
+                          setCaminoPuntos(prev => {
+                            const updated = prev.slice(0, -1).map(p => ({
+                              ...p,
+                              conexiones: p.conexiones.filter(ci => ci !== lastIdx)
+                            }))
+                            return updated
+                          })
+                          if (caminoSelectedIndex >= lastIdx) {
+                            setCaminoSelectedIndex(Math.max(0, caminoPuntos.length - 2))
+                          }
+                        }} disabled={caminoPuntos.length < 1} className="w-full py-1.5 text-xs font-medium text-slate-500 bg-slate-100 rounded-xl hover:bg-slate-200 disabled:opacity-50 transition-colors">
+                          Deshacer último punto
+                        </button>
+                      </>
+                    )}
+                    <button onClick={() => { setCaminoSubMode(null); setCaminoPuntos([]); setCaminoStarted(false) }} className="w-full py-1.5 text-xs font-medium text-slate-500 bg-slate-100 rounded-xl hover:bg-slate-200 transition-colors">← Volver</button>
+                  </>
+                ) : null}
               </div>
             </>
 

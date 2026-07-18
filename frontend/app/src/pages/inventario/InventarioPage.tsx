@@ -2,39 +2,70 @@ import { useState, useEffect } from 'react'
 import DataTable from '../../components/DataTable'
 import Modal from '../../components/Modal'
 import ConfirmDialog from '../../components/ConfirmDialog'
-import { categoriaService, productoService, loteService, inventarioService, kardexService } from '../../api/inventario'
+import { categoriaService, productoService, loteService, inventarioService, kardexService, presentacionService } from '../../api/inventario'
 import { useSubmit } from '../../hooks/useSubmit'
 import { useToastStore } from '../../store/toastStore'
 import { validateRequired, validatePositive, validateNonNegative, validateGreaterThan, validateDateAfter } from '../../utils/validators'
-import type { Categoria, Producto, Lote, InventarioItem, KardexItem, PickingResult } from '../../types'
+import type { Categoria, Producto, Lote, InventarioItem, KardexItem, PickingResult, PresentacionProducto } from '../../types'
 
-type TabView = 'categorias' | 'productos' | 'lotes' | 'inventario' | 'kardex' | 'picking'
+type TabView = 'home' | 'categorias' | 'productos' | 'lotes' | 'inventario' | 'kardex' | 'picking' | 'presentaciones'
 
-/**
- * Página de Inventario con 6 pestañas.
- * Incluye: Categorías, Productos, Lotes, Inventario, Kardex y Picking FEFO/FIFO.
- * Cada pestaña renderiza su propio subcomponente independiente.
- */
+const navItems: { key: TabView; label: string; icon: string; desc: string; color: string }[] = [
+  { key: 'categorias', label: 'Categorías', icon: '📁', desc: 'Gestionar categorías de productos', color: 'from-indigo-500 to-blue-500' },
+  { key: 'productos', label: 'Productos', icon: '📦', desc: 'Registrar y editar productos', color: 'from-emerald-500 to-teal-500' },
+  { key: 'lotes', label: 'Lotes', icon: '🏷', desc: 'Control de lotes y vencimientos', color: 'from-amber-500 to-orange-500' },
+  { key: 'inventario', label: 'Inventario', icon: '📊', desc: 'Stock en ubicaciones', color: 'from-sky-500 to-cyan-500' },
+  { key: 'kardex', label: 'Kardex', icon: '📋', desc: 'Movimientos de productos', color: 'from-violet-500 to-purple-500' },
+  { key: 'picking', label: 'Picking', icon: '🧭', desc: 'Planificar recolección FEFO/FIFO', color: 'from-rose-500 to-pink-500' },
+  { key: 'presentaciones', label: 'Presentaciones', icon: '📐', desc: 'Dimensiones de productos', color: 'from-lime-500 to-green-500' },
+]
+
 export default function InventarioPage() {
-  const [view, setView] = useState<TabView>('categorias')
+  const [view, setView] = useState<TabView>('home')
+
+  if (view === 'home') {
+    return (
+      <div>
+        <h1 className="text-2xl font-bold text-gray-800 mb-2">Catálogo</h1>
+        <p className="text-sm text-slate-500 mb-6">Selecciona una sección para comenzar</p>
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          {navItems.map((item) => (
+            <button
+              key={item.key}
+              onClick={() => setView(item.key)}
+              className="bg-white/70 backdrop-blur-xl border border-white/40 rounded-2xl p-5 text-left hover:shadow-lg hover:-translate-y-1 transition-all duration-200 shadow-[0_4px_16px_rgba(0,0,0,0.06)] group"
+            >
+              <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${item.color} flex items-center justify-center text-white text-lg mb-3 shadow-md group-hover:scale-110 transition-transform`}>
+                {item.icon}
+              </div>
+              <h3 className="font-semibold text-gray-800 text-sm mb-1">{item.label}</h3>
+              <p className="text-[11px] text-slate-400 leading-tight">{item.desc}</p>
+            </button>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
+  const current = navItems.find(n => n.key === view)
 
   return (
     <div>
-      {/* Barra de pestañas de navegación principal */}
-      <div className="flex gap-2 mb-4 flex-wrap">
-        {[
-          { key: 'categorias', label: 'Categorías' },
-          { key: 'productos', label: 'Productos' },
-          { key: 'lotes', label: 'Lotes' },
-          { key: 'inventario', label: 'Inventario' },
-          { key: 'kardex', label: 'Kardex' },
-          { key: 'picking', label: 'Picking FEFO/FIFO' },
-        ].map((tab) => (
-          <button key={tab.key} onClick={() => setView(tab.key as TabView)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition ${view === tab.key ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
-            {tab.label}
-          </button>
-        ))}
+      <div className="flex items-center gap-3 mb-4">
+        <button onClick={() => setView('home')} className="px-3 py-1.5 text-xs font-medium text-slate-500 bg-white/70 backdrop-blur rounded-xl border border-white/40 hover:bg-white hover:text-slate-700 transition-colors shadow-sm">
+          ← Volver
+        </button>
+        <div className="flex gap-1.5 bg-white/40 backdrop-blur rounded-xl border border-white/40 p-1 shadow-sm">
+          {navItems.map((item) => (
+            <button
+              key={item.key}
+              onClick={() => setView(item.key)}
+              className={`px-3 py-1.5 text-[11px] font-medium rounded-lg transition-all ${view === item.key ? 'bg-blue-600 text-white shadow-md' : 'text-slate-500 hover:bg-white/60 hover:text-slate-700'}`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {view === 'categorias' && <CategoriasABM />}
@@ -43,6 +74,7 @@ export default function InventarioPage() {
       {view === 'inventario' && <InventarioABM />}
       {view === 'kardex' && <KardexView />}
       {view === 'picking' && <PickingView />}
+      {view === 'presentaciones' && <PresentacionesABM />}
     </div>
   )
 }
@@ -207,12 +239,25 @@ function ProductosABM() {
   const [editing, setEditing] = useState<Producto | null>(null)
   const [filterCat, setFilterCat] = useState('')
   const [search, setSearch] = useState('')
-  const [form, setForm] = useState({ idcategoria: '', codigo: '', nombre: '', descripcion: '', unidad_medida: 'unidad', peso: '', volumen: '', precio_costo: '', precio_venta: '', stock_minimo: '0', stock_maximo: '0', maneja_lotes: false })
+  const [form, setForm] = useState({ idcategoria: '', codigo: '', nombre: '', descripcion: '', unidad_medida: 'unidad', peso: '', precio_costo: '', precio_venta: '', stock_minimo: '0', stock_maximo: '0', maneja_lotes: false,
+    tipo_presentacion: 'caja', ancho_cm: '', alto_cm: '', profundo_cm: '', unidades_presentacion: '' })
   const addToast = useToastStore((state) => state.addToast)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
 
   const [confirmDelete, setConfirmDelete] = useState<Producto | null>(null)
   const [confirmToggle, setConfirmToggle] = useState<Producto | null>(null)
+
+  const getNextCodigo = (prefix: string): string => {
+    let max = 0
+    for (const item of items) {
+      const nums = item.codigo.match(/\d+/)
+      if (nums) {
+        const num = parseInt(nums[nums.length - 1])
+        if (num > max) max = num
+      }
+    }
+    return `${prefix}-${String(max + 1).padStart(3, '0')}`
+  }
 
   // Carga productos y categorías; se refiltra al cambiar filterCat o search
   const fetchData = async () => {
@@ -224,11 +269,11 @@ function ProductosABM() {
   useEffect(() => { fetchData() }, [filterCat, search])
 
   const handleOpenCreate = () => {
-    setEditing(null); setForm({ idcategoria: filterCat, codigo: '', nombre: '', descripcion: '', unidad_medida: 'unidad', peso: '', volumen: '', precio_costo: '', precio_venta: '', stock_minimo: '0', stock_maximo: '0', maneja_lotes: false }); setFieldErrors({}); setModalOpen(true)
+    setEditing(null); setForm({ idcategoria: filterCat, codigo: '', nombre: '', descripcion: '', unidad_medida: 'unidad', peso: '', precio_costo: '', precio_venta: '', stock_minimo: '0', stock_maximo: '0', maneja_lotes: false, tipo_presentacion: 'caja', ancho_cm: '', alto_cm: '', profundo_cm: '', unidades_presentacion: '' }); setFieldErrors({}); setModalOpen(true)
   }
 
   const handleOpenEdit = (item: Producto) => {
-    setEditing(item); setForm({ idcategoria: item.idcategoria, codigo: item.codigo, nombre: item.nombre, descripcion: item.descripcion || '', unidad_medida: item.unidad_medida, peso: item.peso?.toString() || '', volumen: item.volumen?.toString() || '', precio_costo: item.precio_costo?.toString() || '', precio_venta: item.precio_venta?.toString() || '', stock_minimo: item.stock_minimo.toString(), stock_maximo: item.stock_maximo.toString(), maneja_lotes: item.maneja_lotes }); setFieldErrors({}); setModalOpen(true)
+    setEditing(item); setForm({ idcategoria: item.idcategoria, codigo: item.codigo, nombre: item.nombre, descripcion: item.descripcion || '', unidad_medida: item.unidad_medida, peso: item.peso?.toString() || '', precio_costo: item.precio_costo?.toString() || '', precio_venta: item.precio_venta?.toString() || '', stock_minimo: item.stock_minimo.toString(), stock_maximo: item.stock_maximo.toString(), maneja_lotes: item.maneja_lotes, tipo_presentacion: 'caja', ancho_cm: '', alto_cm: '', profundo_cm: '', unidades_presentacion: '' }); setFieldErrors({}); setModalOpen(true)
   }
 
   const validate = (): boolean => {
@@ -239,7 +284,7 @@ function ProductosABM() {
     const v4 = validateNonNegative(form.stock_minimo, 'Stock Mínimo'); if (v4) e.stock_minimo = v4
     const v5 = validateNonNegative(form.stock_maximo, 'Stock Máximo'); if (v5) e.stock_maximo = v5
     const v6 = validateNonNegative(form.peso, 'Peso'); if (v6) e.peso = v6
-    const v7 = validateNonNegative(form.volumen, 'Volumen'); if (v7) e.volumen = v7
+    const v7 = validateNonNegative(form.peso, 'Peso'); if (v7) e.peso = v7
     const v8 = validateGreaterThan(form.precio_venta, form.precio_costo, 'Precio Venta', 'Precio Costo'); if (v8) e.precio_venta = v8
     const v9 = validateGreaterThan(form.stock_maximo, form.stock_minimo, 'Stock Máximo', 'Stock Mínimo'); if (v9) e.stock_maximo = v9
     setFieldErrors(e)
@@ -249,7 +294,8 @@ function ProductosABM() {
   const buildData = () => ({
     idcategoria: form.idcategoria, codigo: form.codigo, nombre: form.nombre,
     descripcion: form.descripcion || null, unidad_medida: form.unidad_medida,
-    peso: form.peso ? Number(form.peso) : null, volumen: form.volumen ? Number(form.volumen) : null,
+    peso: form.peso ? Number(form.peso) : null,
+    volumen: (form.ancho_cm && form.alto_cm && form.profundo_cm) ? Number(form.ancho_cm) * Number(form.alto_cm) * Number(form.profundo_cm) : null,
     precio_costo: form.precio_costo ? Number(form.precio_costo) : null, precio_venta: form.precio_venta ? Number(form.precio_venta) : null,
     stock_minimo: Number(form.stock_minimo), stock_maximo: Number(form.stock_maximo),
     maneja_lotes: form.maneja_lotes,
@@ -257,8 +303,26 @@ function ProductosABM() {
 
   const saveFn = async () => {
     const data = buildData()
-    if (editing) await productoService.update(editing.idproducto, data)
-    else await productoService.create(data)
+    let res: any
+    if (editing) {
+      await productoService.update(editing.idproducto, data)
+      if (form.ancho_cm && form.alto_cm && form.profundo_cm) {
+        await presentacionService.create({
+          idproducto: editing.idproducto, nombre: form.nombre, tipo: form.tipo_presentacion,
+          ancho_cm: Number(form.ancho_cm), alto_cm: Number(form.alto_cm), profundo_cm: Number(form.profundo_cm),
+          unidades_por_presentacion: form.unidades_presentacion ? Number(form.unidades_presentacion) : null,
+        })
+      }
+    } else {
+      res = await productoService.create(data)
+      if (res.data?.idproducto && form.ancho_cm && form.alto_cm && form.profundo_cm) {
+        await presentacionService.create({
+          idproducto: res.data.idproducto, nombre: form.nombre, tipo: form.tipo_presentacion,
+          ancho_cm: Number(form.ancho_cm), alto_cm: Number(form.alto_cm), profundo_cm: Number(form.profundo_cm),
+          unidades_por_presentacion: form.unidades_presentacion ? Number(form.unidades_presentacion) : null,
+        })
+      }
+    }
   }
 
   const { submit: handleSave, isSubmitting } = useSubmit(saveFn, {
@@ -325,7 +389,10 @@ function ProductosABM() {
           <div className="grid grid-cols-3 gap-4">
             <div>
               <label className="block text-sm font-medium mb-1">Código</label>
-              <input type="text" value={form.codigo} onChange={(e) => { setForm({ ...form, codigo: e.target.value }); setFieldErrors((p) => ({ ...p, codigo: '' })) }} className={ic('codigo')} />
+              <div className="flex gap-1.5">
+                <input type="text" value={form.codigo} onChange={(e) => { setForm({ ...form, codigo: e.target.value }); setFieldErrors((p) => ({ ...p, codigo: '' })) }} className={`flex-1 ${ic('codigo')}`} />
+                <button type="button" onClick={() => setForm({ ...form, codigo: getNextCodigo('PROD') })} className="px-2.5 py-2 text-slate-500 bg-slate-100 rounded-lg hover:bg-slate-200 transition-colors shrink-0" title="Generar código">↻</button>
+              </div>
               {fieldErrors.codigo && <p className="text-red-500 text-xs mt-1">{fieldErrors.codigo}</p>}
             </div>
             <div className="col-span-2">
@@ -350,11 +417,7 @@ function ProductosABM() {
               <input type="number" step="0.001" value={form.peso} onChange={(e) => { setForm({ ...form, peso: e.target.value }); setFieldErrors((p) => ({ ...p, peso: '' })) }} className={ic('peso')} />
               {fieldErrors.peso && <p className="text-red-500 text-xs mt-1">{fieldErrors.peso}</p>}
             </div>
-            <div>
-              <label className="block text-sm font-medium mb-1">Volumen</label>
-              <input type="number" step="0.001" value={form.volumen} onChange={(e) => { setForm({ ...form, volumen: e.target.value }); setFieldErrors((p) => ({ ...p, volumen: '' })) }} className={ic('volumen')} />
-              {fieldErrors.volumen && <p className="text-red-500 text-xs mt-1">{fieldErrors.volumen}</p>}
-            </div>
+            <div><label className="flex items-center gap-2 pt-6"><input type="checkbox" checked={form.maneja_lotes} onChange={(e) => setForm({ ...form, maneja_lotes: e.target.checked })} /> Maneja Lotes</label></div>
             <div><label className="flex items-center gap-2 pt-6"><input type="checkbox" checked={form.maneja_lotes} onChange={(e) => setForm({ ...form, maneja_lotes: e.target.checked })} /> Maneja Lotes</label></div>
           </div>
           <div className="grid grid-cols-4 gap-4">
@@ -375,7 +438,39 @@ function ProductosABM() {
             <div>
               <label className="block text-sm font-medium mb-1">Stock Máximo</label>
               <input type="number" value={form.stock_maximo} onChange={(e) => { setForm({ ...form, stock_maximo: e.target.value }); setFieldErrors((p) => ({ ...p, stock_maximo: '' })) }} className={ic('stock_maximo')} />
-              {fieldErrors.stock_maximo && <p className="text-red-500 text-xs mt-1">{fieldErrors.stock_maximo}</p>}
+               {fieldErrors.stock_maximo && <p className="text-red-500 text-xs mt-1">{fieldErrors.stock_maximo}</p>}
+            </div>
+          </div>
+          <div className="border-t pt-4">
+            <h3 className="text-sm font-bold text-gray-700 mb-3">📦 Presentación (dimensiones del producto/empaque)</h3>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium mb-1">Tipo</label>
+                <select value={form.tipo_presentacion} onChange={(e) => setForm({ ...form, tipo_presentacion: e.target.value })} className="w-full px-3 py-2 border rounded-lg">
+                  <option value="unidad">Unidad</option>
+                  <option value="caja">Caja</option>
+                  <option value="pallet">Pallet</option>
+                  <option value="otro">Otro</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Unid. por presentación</label>
+                <input type="number" value={form.unidades_presentacion} onChange={(e) => setForm({ ...form, unidades_presentacion: e.target.value })} placeholder="Opcional" className="w-full px-3 py-2 border rounded-lg" />
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-4 mt-3">
+              <div>
+                <label className="block text-sm font-medium mb-1">Ancho (cm)</label>
+                <input type="number" step="0.1" value={form.ancho_cm} onChange={(e) => setForm({ ...form, ancho_cm: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Alto (cm)</label>
+                <input type="number" step="0.1" value={form.alto_cm} onChange={(e) => setForm({ ...form, alto_cm: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Profundidad (cm)</label>
+                <input type="number" step="0.1" value={form.profundo_cm} onChange={(e) => setForm({ ...form, profundo_cm: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
+              </div>
             </div>
           </div>
           <div className="flex justify-end gap-3 pt-4">
@@ -900,6 +995,113 @@ function PickingView() {
             </tbody>
           </table>
         </div>
+      )}
+    </div>
+  )
+}
+
+function PresentacionesABM() {
+  const [productos, setProductos] = useState<Producto[]>([])
+  const [items, setItems] = useState<PresentacionProducto[]>([])
+  const [loading, setLoading] = useState(true)
+  const [selectedProducto, setSelectedProducto] = useState('')
+  const [modalOpen, setModalOpen] = useState(false)
+  const [form, setForm] = useState({ nombre: '', tipo: 'unidad', ancho_cm: '', alto_cm: '', profundo_cm: '', unidades_por_presentacion: '' })
+  const [saving, setSaving] = useState(false)
+  const addToast = useToastStore((state) => state.addToast)
+
+  useEffect(() => {
+    productoService.list().then(r => setProductos(r.data.results ?? [])).catch(() => {})
+    setLoading(false)
+  }, [])
+
+  const cargar = async (id: string) => {
+    if (!id) { setItems([]); return }
+    setLoading(true)
+    try {
+      const res = await presentacionService.list(id)
+      setItems(res.data.results ?? res.data ?? [])
+    } catch { addToast('error', 'Error al cargar') }
+    setLoading(false)
+  }
+
+  useEffect(() => { cargar(selectedProducto) }, [selectedProducto])
+
+  const save = async () => {
+    if (!form.nombre || !form.ancho_cm || !form.alto_cm || !form.profundo_cm || !selectedProducto) return
+    setSaving(true)
+    try {
+      await presentacionService.create({
+        idproducto: selectedProducto,
+        nombre: form.nombre,
+        tipo: form.tipo,
+        ancho_cm: Number(form.ancho_cm),
+        alto_cm: Number(form.alto_cm),
+        profundo_cm: Number(form.profundo_cm),
+        unidades_por_presentacion: form.unidades_por_presentacion ? Number(form.unidades_por_presentacion) : null,
+      })
+      await cargar(selectedProducto)
+      setForm({ nombre: '', tipo: 'unidad', ancho_cm: '', alto_cm: '', profundo_cm: '', unidades_por_presentacion: '' })
+      setModalOpen(false)
+      addToast('success', 'Presentación creada')
+    } catch { addToast('error', 'Error al crear') }
+    setSaving(false)
+  }
+
+  const eliminar = async (id: string) => {
+    try { await presentacionService.remove(id); cargar(selectedProducto); addToast('success', 'Eliminada') }
+    catch { addToast('error', 'Error al eliminar') }
+  }
+
+  const columns = [
+    { key: 'nombre', label: 'Nombre', sortable: true },
+    { key: 'tipo', label: 'Tipo' },
+    { key: 'ancho_cm', label: 'Ancho (cm)' },
+    { key: 'alto_cm', label: 'Alto (cm)' },
+    { key: 'profundo_cm', label: 'Prof. (cm)' },
+    { key: 'unidades_por_presentacion', label: 'Unid./Present.' },
+  ]
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-lg font-bold text-gray-800">Presentaciones</h2>
+        <div className="flex gap-2">
+          <select value={selectedProducto} onChange={e => setSelectedProducto(e.target.value)} className="px-3 py-2 text-sm border rounded-lg">
+            <option value="">Seleccionar producto</option>
+            {productos.map(p => <option key={p.idproducto} value={p.idproducto}>{p.nombre} ({p.codigo})</option>)}
+          </select>
+          <button onClick={() => setModalOpen(true)} disabled={!selectedProducto} className="px-4 py-2 bg-blue-500 text-white text-sm rounded-xl hover:bg-blue-600 disabled:opacity-50">+ Nueva</button>
+        </div>
+      </div>
+      <DataTable columns={columns} data={items} loading={loading}
+        actions={(item) => (
+          <div className="flex gap-1">
+            <ConfirmDialog title="Eliminar" message={`¿Eliminar ${item.nombre}?`} onConfirm={() => eliminar(item.idpresentacion)}>
+              <span className="text-xs text-red-500 hover:text-red-700 px-2 py-1 cursor-pointer">Eliminar</span>
+            </ConfirmDialog>
+          </div>
+        )}
+      />
+      {modalOpen && (
+        <Modal title="Nueva presentación" onClose={() => setModalOpen(false)}>
+          <div className="space-y-3 text-sm">
+            <input placeholder="Nombre (ej: Caja x24)" value={form.nombre} onChange={e => setForm({ ...form, nombre: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
+            <select value={form.tipo} onChange={e => setForm({ ...form, tipo: e.target.value })} className="w-full px-3 py-2 border rounded-lg">
+              <option value="unidad">Unidad</option>
+              <option value="caja">Caja</option>
+              <option value="pallet">Pallet</option>
+              <option value="otro">Otro</option>
+            </select>
+            <div className="grid grid-cols-3 gap-2">
+              <input type="number" step="0.1" placeholder="Ancho cm" value={form.ancho_cm} onChange={e => setForm({ ...form, ancho_cm: e.target.value })} className="px-3 py-2 border rounded-lg" />
+              <input type="number" step="0.1" placeholder="Alto cm" value={form.alto_cm} onChange={e => setForm({ ...form, alto_cm: e.target.value })} className="px-3 py-2 border rounded-lg" />
+              <input type="number" step="0.1" placeholder="Prof. cm" value={form.profundo_cm} onChange={e => setForm({ ...form, profundo_cm: e.target.value })} className="px-3 py-2 border rounded-lg" />
+            </div>
+            <input type="number" placeholder="Unidades por presentación (opcional)" value={form.unidades_por_presentacion} onChange={e => setForm({ ...form, unidades_por_presentacion: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
+            <button onClick={save} disabled={saving} className="w-full py-2 bg-blue-500 text-white rounded-xl disabled:opacity-50">{saving ? 'Creando...' : 'Crear'}</button>
+          </div>
+        </Modal>
       )}
     </div>
   )

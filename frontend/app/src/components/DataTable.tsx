@@ -44,38 +44,23 @@ export default function DataTable<T>({
   }
 
   return (
-    <div className="overflow-x-auto">
-      <table className="min-w-full divide-y divide-gray-200">
-        {/* Cabecera de la tabla con los nombres de columna */}
-        <thead className="bg-gray-50">
-          <tr>
+    <div className="overflow-x-auto rounded-xl">
+      <table className="min-w-full">
+        <thead>
+          <tr className="border-b border-gray-100">
             {(columns ?? []).map((col) => (
-              <th
-                key={col.key}
-                className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
-              >
+              <th key={col.key} className="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
                 {col.header}
               </th>
             ))}
-            {actions && (
-              <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Acciones
-              </th>
-            )}
+            {actions && <th className="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Acciones</th>}
           </tr>
         </thead>
-        {/* Cuerpo de la tabla con los datos */}
-        <tbody className="bg-white divide-y divide-gray-200">
+        <tbody>
           {(data ?? []).map((item, idx) => (
-            <tr
-              key={idx}
-              className="hover:bg-gray-50 cursor-pointer"
-              onClick={() => onRowClick?.(item)}
-            >
+            <tr key={idx} className="border-b border-gray-50 hover:bg-slate-50/50 transition-colors cursor-pointer" onClick={() => onRowClick?.(item)}>
               {(columns ?? []).map((col) => (
-                <td key={col.key} className="px-4 py-3 text-sm text-gray-700">
-                  {col.render ? col.render(item) : String((item as Record<string, unknown>)[col.key] ?? '')}
-                </td>
+                <td key={col.key} className="px-4 py-3 text-sm text-gray-700">{col.render ? col.render(item) : String((item as Record<string, unknown>)[col.key] ?? '')}</td>
               ))}
               {actions && (
                 <td className="px-4 py-3 text-sm text-right" onClick={(e) => e.stopPropagation()}>

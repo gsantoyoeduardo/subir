@@ -1,6 +1,6 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
-from src.controllers.tenant.picking.views import OrdenPickingViewSet, DetallePickingViewSet, IncidenciaViewSet
+from src.controllers.business.picking.views import OrdenPickingViewSet, DetallePickingViewSet, IncidenciaViewSet
 
 router = DefaultRouter()
 router.register(r'ordenes-picking', OrdenPickingViewSet)

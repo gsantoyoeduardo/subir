@@ -5,7 +5,7 @@ Incluye serializers anidados para categorías y campos calculados como stock_tot
 """
 
 from rest_framework import serializers
-from src.infrastructure.models.inventario_model import Categoria, Producto, Lote, Inventario, Kardex
+from src.infrastructure.models.inventario_model import Categoria, Producto, Lote, Inventario, Kardex, PresentacionProducto
 
 
 class SubcategoriaSerializer(serializers.ModelSerializer):
@@ -126,4 +126,10 @@ class KardexSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Kardex
+        fields = '__all__'
+
+
+class PresentacionProductoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PresentacionProducto
         fields = '__all__'

@@ -1,11 +1,12 @@
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from src.infrastructure.models.inventario_model import Categoria, Producto, Lote, Inventario, Kardex
+from src.infrastructure.models.inventario_model import Categoria, Producto, Lote, Inventario, Kardex, PresentacionProducto
 from src.infrastructure.serializers.inventario_serializer import (
     CategoriaSerializer,
     ProductoSerializer, ProductoListSerializer,
     LoteSerializer, InventarioSerializer, KardexSerializer,
+    PresentacionProductoSerializer,
 )
 from src.application.inventario.picking_service import PickingService
 
@@ -158,4 +159,17 @@ class KardexViewSet(viewsets.ReadOnlyModelViewSet):
         tipo = self.request.query_params.get('tipo')
         if tipo:
             qs = qs.filter(tipo_movimiento=tipo)
+        return qs
+
+
+class PresentacionProductoViewSet(viewsets.ModelViewSet):
+    queryset = PresentacionProducto.objects.all()
+    serializer_class = PresentacionProductoSerializer
+    pagination_class = None
+
+    def get_queryset(self):
+        qs = PresentacionProducto.objects.select_related('idproducto')
+        idproducto = self.request.query_params.get('idproducto')
+        if idproducto:
+            qs = qs.filter(idproducto_id=idproducto)
         return qs

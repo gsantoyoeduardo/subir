@@ -1,6 +1,6 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
-from src.controllers.tenant.layout.views import (
+from src.controllers.business.layout.views import (
     TipoZonaViewSet,
     ZonaViewSet, EstanteViewSet,
     NivelViewSet, UbicacionViewSet,

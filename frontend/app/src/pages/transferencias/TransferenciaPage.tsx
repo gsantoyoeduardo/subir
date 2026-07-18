@@ -40,6 +40,7 @@ const SPINNER = (
  *   - almacenService.list(), productoService.list()
  */
 export default function TransferenciaPage() {
+  const [view, setView] = useState<'home' | 'list'>('home')
   const [items, setItems] = useState<Transferencia[]>([])
   const [almacenes, setAlmacenes] = useState<Almacen[]>([])
   const [productos, setProductos] = useState<Producto[]>([])
@@ -168,152 +169,80 @@ export default function TransferenciaPage() {
 
   return (
     <div>
-      {/* Encabezado: título, filtro por estado y botón nueva transferencia */}
-      <div className="flex justify-between items-center mb-4">
-        <div className="flex items-center gap-4">
-          <h1 className="text-2xl font-bold text-gray-800">Transferencias</h1>
-          <select value={filterEstado} onChange={(e) => setFilterEstado(e.target.value)} className="px-3 py-1 border rounded-lg text-sm">
-            <option value="">Todos los estados</option>
-            {['pendiente','en_transito','completado','rechazado'].map((e) => <option key={e} value={e}>{e}</option>)}
-          </select>
-        </div>
-        <button onClick={() => { setForm({ idalmacen_origen: '', idalmacen_destino: '', numero_transferencia: `T-${Date.now()}`, notas: '' }); setFieldErrors({}); setModalOpen(true) }}
-          className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Nueva Transferencia</button>
-      </div>
-
-      {/* Tabla principal de transferencias con acciones: Detalles, Enviar, Recibir, Rechazar */}
-      <DataTable columns={columns} data={items} loading={loading}
-        actions={(item) => (
-          <>
-            <button onClick={() => openDetalles(item)} className="text-blue-600 hover:text-blue-800">Detalles</button>
-            {item.estado === 'pendiente' && <button onClick={() => setConfirmAction({ tr: item, action: 'enviar' })} className="text-indigo-600 hover:text-indigo-800">Enviar</button>}
-            {item.estado === 'en_transito' && <button onClick={() => setConfirmAction({ tr: item, action: 'recibir' })} className="text-green-600 hover:text-green-800">Recibir</button>}
-            {item.estado !== 'completado' && item.estado !== 'rechazado' && <button onClick={() => setConfirmAction({ tr: item, action: 'rechazar' })} className="text-red-600 hover:text-red-800">Rechazar</button>}
+      {view === 'home' ? (
+        <>
+          <h1 className="text-2xl font-bold text-gray-800 mb-2">Transferencias</h1>
+          <p className="text-sm text-slate-500 mb-6">Movimiento de mercancía entre almacenes</p>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            <button onClick={() => setView('list')} className="bg-white/70 backdrop-blur-xl border border-white/40 rounded-2xl p-5 text-left hover:shadow-lg hover:-translate-y-1 transition-all duration-200 shadow-[0_4px_16px_rgba(0,0,0,0.06)] group">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-lg mb-3 shadow-md group-hover:scale-110 transition-transform">🚚</div>
+              <h3 className="font-semibold text-gray-800 text-sm mb-1">Transferencias</h3>
+              <p className="text-[11px] text-slate-400 leading-tight">Crear, enviar y recibir transferencias</p>
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="flex items-center gap-3 mb-4">
+            <button onClick={() => setView('home')} className="px-3 py-1.5 text-xs font-medium text-slate-500 bg-white/70 backdrop-blur rounded-xl border border-white/40 hover:bg-white hover:text-slate-700 transition-colors shadow-sm">← Volver</button>
+            <div className="flex gap-1.5 bg-white/40 backdrop-blur rounded-xl border border-white/40 p-1 shadow-sm">
+              <button className="px-3 py-1.5 text-[11px] font-medium rounded-lg bg-blue-600 text-white shadow-md">Transferencias</button>
+            </div>
+          </div>
+          <div className="flex justify-between items-center mb-4">
+            <select value={filterEstado} onChange={(e) => setFilterEstado(e.target.value)} className="px-3 py-1.5 text-sm border border-slate-200 rounded-xl bg-white/70 backdrop-blur focus:outline-none focus:ring-2 focus:ring-blue-400">
+              <option value="">Todos los estados</option>
+              {['pendiente','en_transito','completado','rechazado'].map((e) => <option key={e} value={e}>{e}</option>)}
+            </select>
+            <button onClick={() => { setForm({ idalmacen_origen: '', idalmacen_destino: '', numero_transferencia: `T-${Date.now()}`, notas: '' }); setFieldErrors({}); setModalOpen(true) }}
+              className="bg-blue-600 text-white px-4 py-2 text-sm rounded-xl hover:bg-blue-700 transition-colors">+ Nueva</button>
+          </div>
+          <div className="bg-white/70 backdrop-blur-xl border border-white/40 rounded-2xl shadow-[0_4px_16px_rgba(0,0,0,0.06)] overflow-hidden">
+            <DataTable columns={columns} data={items} loading={loading}
+              actions={(item) => (
+                <>
+                  <button onClick={() => openDetalles(item)} className="text-blue-600 hover:text-blue-800 text-xs">Detalles</button>
+                  {item.estado === 'pendiente' && <button onClick={() => setConfirmAction({ tr: item, action: 'enviar' })} className="text-indigo-600 hover:text-indigo-800 text-xs">Enviar</button>}
+                  {item.estado === 'en_transito' && <button onClick={() => setConfirmAction({ tr: item, action: 'recibir' })} className="text-green-600 hover:text-green-800 text-xs">Recibir</button>}
+                  {item.estado !== 'completado' && item.estado !== 'rechazado' && <button onClick={() => setConfirmAction({ tr: item, action: 'rechazar' })} className="text-red-600 hover:text-red-800 text-xs">Rechazar</button>}
+                </>
+              )} />
+          </div>
           </>
-        )} />
+        )}
 
-      {/* Modal de creación de transferencia: origen, destino, número, notas */}
-      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title="Nueva Transferencia">
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium mb-1">Almacén Origen</label>
-              <select
-                value={form.idalmacen_origen}
-                onChange={(e) => { setForm({ ...form, idalmacen_origen: e.target.value }); setFieldErrors(prev => ({ ...prev, idalmacen_origen: undefined })) }}
-                className={`w-full px-3 py-2 border rounded-lg ${ic('idalmacen_origen', fieldErrors)}`}
-              >
-                <option value="">Seleccionar</option>
-                {(almacenes ?? []).map((a) => <option key={a.idalmacen} value={a.idalmacen}>{a.nombre}</option>)}
-              </select>
-              {fieldErrors.idalmacen_origen && <p className="text-red-500 text-xs mt-1">{fieldErrors.idalmacen_origen}</p>}
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-1">Almacén Destino</label>
-              <select
-                value={form.idalmacen_destino}
-                onChange={(e) => { setForm({ ...form, idalmacen_destino: e.target.value }); setFieldErrors(prev => ({ ...prev, idalmacen_destino: undefined })) }}
-                className={`w-full px-3 py-2 border rounded-lg ${ic('idalmacen_destino', fieldErrors)}`}
-              >
-                <option value="">Seleccionar</option>
-                {(almacenes ?? []).map((a) => <option key={a.idalmacen} value={a.idalmacen}>{a.nombre}</option>)}
-              </select>
-              {fieldErrors.idalmacen_destino && <p className="text-red-500 text-xs mt-1">{fieldErrors.idalmacen_destino}</p>}
-            </div>
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1">Número Transferencia</label>
-            <input
-              type="text"
-              value={form.numero_transferencia}
-              onChange={(e) => { setForm({ ...form, numero_transferencia: e.target.value }); setFieldErrors(prev => ({ ...prev, numero_transferencia: undefined })) }}
-              className={`w-full px-3 py-2 border rounded-lg ${ic('numero_transferencia', fieldErrors)}`}
-            />
-            {fieldErrors.numero_transferencia && <p className="text-red-500 text-xs mt-1">{fieldErrors.numero_transferencia}</p>}
-          </div>
-          <div><label className="block text-sm font-medium mb-1">Notas</label><textarea value={form.notas} onChange={(e) => setForm({ ...form, notas: e.target.value })} className="w-full px-3 py-2 border rounded-lg" rows={2} /></div>
-          <div className="flex justify-end gap-3">
-            <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 border rounded-lg">Cancelar</button>
-            <button type="submit" disabled={formSubmitting} className="px-4 py-2 bg-blue-600 text-white rounded-lg disabled:opacity-50 flex items-center gap-2">{formSubmitting && SPINNER}Crear</button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal de detalles: muestra productos de la transferencia y permite agregar más si está pendiente */}
-      <Modal isOpen={detalleModalOpen} onClose={() => setDetalleModalOpen(false)} title={`Detalles: ${selectedTr?.numero_transferencia}`} size="lg">
-        <div className="space-y-4">
-          {/* Información resumen: origen, destino, estado */}
-          <div className="flex text-sm gap-4">
-            <span>Origen: <strong>{selectedTr?.origen_nombre}</strong></span>
-            <span>Destino: <strong>{selectedTr?.destino_nombre}</strong></span>
-            <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${selectedTr?.estado === 'completado' ? 'bg-green-100 text-green-800' : selectedTr?.estado === 'rechazado' ? 'bg-red-100 text-red-800' : 'bg-blue-100 text-blue-800'}`}>{selectedTr?.estado}</span>
-          </div>
-
-          {/* Lista de productos/detalles de la transferencia */}
-          {(detalles ?? []).map((det) => (
-            <div key={det.iddetalletransferencia} className="border rounded-lg p-3 flex justify-between items-center">
-              <div>
-                <p className="font-medium text-sm">{det.producto_codigo} — {det.producto_nombre}</p>
-                <p className="text-xs text-gray-500">Lote: {det.lote_numero || '—'}</p>
-              </div>
-              <span className="font-bold text-sm">{det.cantidad}</span>
-            </div>
-          ))}
-
-          {/* Formulario para agregar productos solo si la transferencia está pendiente */}
-          {selectedTr && selectedTr.estado === 'pendiente' && (
-            <div className="border-t pt-4">
-              <h4 className="font-medium text-sm mb-2">Agregar Producto</h4>
-              <div className="grid grid-cols-3 gap-2">
-                <select
-                  value={detalleForm.idproducto}
-                  onChange={(e) => { setDetalleForm({ ...detalleForm, idproducto: e.target.value }); setDetalleFieldErrors(prev => ({ ...prev, idproducto: undefined })) }}
-                  className={`px-3 py-2 border rounded-lg text-sm ${ic('idproducto', detalleFieldErrors)}`}
-                >
-                  <option value="">Producto</option>
-                  {(productos ?? []).map((p) => <option key={p.idproducto} value={p.idproducto}>{p.nombre}</option>)}
-                </select>
-                <input type="text" value={detalleForm.idlote} onChange={(e) => setDetalleForm({ ...detalleForm, idlote: e.target.value })} placeholder="ID Lote" className="px-3 py-2 border rounded-lg text-sm" />
-                <div className="flex gap-1">
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={detalleForm.cantidad}
-                    onChange={(e) => { setDetalleForm({ ...detalleForm, cantidad: e.target.value }); setDetalleFieldErrors(prev => ({ ...prev, cantidad: undefined })) }}
-                    placeholder="Cant"
-                    className={`flex-1 px-3 py-2 border rounded-lg text-sm ${ic('cantidad', detalleFieldErrors)}`}
-                  />
-                  <button onClick={handleAddDetalle} disabled={detalleSubmitting} className="px-3 py-2 bg-blue-600 text-white text-sm rounded-lg disabled:opacity-50 flex items-center gap-1">{detalleSubmitting && SPINNER}+</button>
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-2 mt-1">
-                <div>
-                  {detalleFieldErrors.idproducto && <p className="text-red-500 text-xs">{detalleFieldErrors.idproducto}</p>}
-                </div>
-                <div />
-                <div>
-                  {detalleFieldErrors.cantidad && <p className="text-red-500 text-xs">{detalleFieldErrors.cantidad}</p>}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </Modal>
-
-      {/* ConfirmDialog para enviar la transferencia */}
-      {confirmAction && confirmAction.action === 'enviar' && (
-        <ConfirmDialog
-          isOpen={!!confirmAction}
-          onClose={() => setConfirmAction(null)}
-          onConfirm={handleConfirmAction}
-          title="Enviar Transferencia"
-          message={`¿Confirma enviar la transferencia ${confirmAction.tr.numero_transferencia}?`}
-          confirmLabel="Enviar"
-          isLoading={confirmLoading}
-        />
+      {modalOpen && (
+        <Modal title="Nueva Transferencia" onClose={() => setModalOpen(false)}>
+          <form onSubmit={(e) => { e.preventDefault(); handleSubmit(e) }} className="space-y-3 text-sm">
+            <select value={form.idalmacen_origen} onChange={e => setForm({ ...form, idalmacen_origen: e.target.value })} className="w-full px-3 py-2 border rounded-lg">
+              <option value="">Almacén origen</option>
+              {almacenes.map(a => <option key={a.idalmacen} value={a.idalmacen}>{a.nombre}</option>)}
+            </select>
+            <select value={form.idalmacen_destino} onChange={e => setForm({ ...form, idalmacen_destino: e.target.value })} className="w-full px-3 py-2 border rounded-lg">
+              <option value="">Almacén destino</option>
+              {almacenes.map(a => <option key={a.idalmacen} value={a.idalmacen}>{a.nombre}</option>)}
+            </select>
+            <input value={form.notas} onChange={e => setForm({ ...form, notas: e.target.value })} placeholder="Notas" className="w-full px-3 py-2 border rounded-lg" />
+            <button type="submit" disabled={formSubmitting} className="w-full py-2 bg-blue-600 text-white rounded-lg disabled:opacity-50">{formSubmitting ? 'Creando...' : 'Crear'}</button>
+          </form>
+        </Modal>
       )}
 
-      {/* ConfirmDialog para recibir la transferencia */}
+      {detalleModalOpen && selectedTr && (
+        <Modal title={`Detalle: ${selectedTr.numero_transferencia}`} onClose={() => setDetalleModalOpen(false)}>
+          <div className="text-sm">
+            <div className="mb-2 text-xs text-slate-500">Origen: {almacenes.find(a => a.idalmacen === selectedTr.idalmacen_origen)?.nombre} → Destino: {almacenes.find(a => a.idalmacen === selectedTr.idalmacen_destino)?.nombre}</div>
+            {detalles.map(d => (
+              <div key={d.iddetalletransferencia} className="flex justify-between py-1 border-b">
+                <span>{d.producto_nombre} ({d.producto_codigo})</span>
+                <span className="font-bold">{d.cantidad}</span>
+              </div>
+            ))}
+          </div>
+        </Modal>
+      )}
+
+      {/* ConfirmDialog para enviar la transferencia */}
       {confirmAction && confirmAction.action === 'recibir' && (
         <ConfirmDialog
           isOpen={!!confirmAction}
