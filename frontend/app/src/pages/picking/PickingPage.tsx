@@ -3,27 +3,45 @@ import DataTable from '../../components/DataTable'
 import Modal from '../../components/Modal'
 import ConfirmDialog from '../../components/ConfirmDialog'
 import { almacenService } from '../../api/empresa'
-import { productoService } from '../../api/inventario'
+import { productoService, inventarioService } from '../../api/inventario'
 import { pickingService, detallePickingService } from '../../api/picking'
 import { useSubmit } from '../../hooks/useSubmit'
 import { useToastStore } from '../../store/toastStore'
+import { useAuthStore } from '../../store/authStore'
 import { validateRequired, validatePositive } from '../../utils/validators'
-import type { Almacen, Producto, OrdenPicking, DetallePickingItem } from '../../types'
+import type { Almacen, Producto, OrdenPicking, DetallePickingItem, PickingResult } from '../../types'
 import PickingGuiado from './PickingGuiado'
 import PickingSupervisor from './PickingSupervisor'
+import CrearOrdenPicking from './CrearOrdenPicking'
 
-type TabView = 'home' | 'panel' | 'ordenes' | 'detalles' | 'guiado' | 'supervisor'
+type TabView = 'home' | 'panel' | 'ordenes' | 'detalles' | 'calculadora' | 'guiado' | 'supervisor' | 'crear'
 
-const navItems: { key: TabView; label: string; icon: string; desc: string; color: string }[] = [
-  { key: 'panel', label: 'Kanban', icon: '📋', desc: 'Tablero visual por estado', color: 'from-blue-500 to-indigo-500' },
-  { key: 'ordenes', label: 'Órdenes', icon: '📝', desc: 'Crear y gestionar órdenes', color: 'from-emerald-500 to-teal-500' },
-  { key: 'detalles', label: 'Detalles', icon: '🔍', desc: 'Productos por orden', color: 'from-amber-500 to-orange-500' },
-  { key: 'guiado', label: 'Guiado', icon: '🧭', desc: 'Recolección paso a paso', color: 'from-violet-500 to-purple-500' },
-  { key: 'supervisor', label: 'Supervisor', icon: '📊', desc: 'Avance en tiempo real', color: 'from-rose-500 to-pink-500' },
+const allNavItems: { key: TabView; label: string; icon: string; desc: string; color: string; roles?: string[] }[] = [
+  { key: 'crear', label: 'Crear Orden', icon: '✨', desc: 'Nuevo flujo de picking', color: 'from-emerald-500 to-teal-500' },
+  { key: 'guiado', label: 'Mi Picking', icon: '🧭', desc: 'Órdenes y ruta guiada', color: 'from-violet-500 to-purple-500' },
+  { key: 'supervisor', label: 'Supervisor', icon: '📊', desc: 'Asignar y monitorear', color: 'from-cyan-500 to-blue-500', roles: ['admin_empresa'] },
+  { key: 'panel', label: 'Kanban', icon: '📋', desc: 'Tablero visual por estado', color: 'from-blue-500 to-indigo-500', roles: ['admin_empresa'] },
+  { key: 'ordenes', label: 'Órdenes', icon: '📝', desc: 'Crear y gestionar órdenes', color: 'from-emerald-500 to-teal-500', roles: ['admin_empresa'] },
+  { key: 'detalles', label: 'Detalles', icon: '🔍', desc: 'Productos por orden', color: 'from-amber-500 to-orange-500', roles: ['admin_empresa'] },
+  { key: 'calculadora', label: 'Calculadora', icon: '🧮', desc: 'Planificar FEFO/FIFO', color: 'from-rose-500 to-pink-500', roles: ['admin_empresa'] },
 ]
 
 export default function PickingPage() {
   const [view, setView] = useState<TabView>('home')
+  const user = useAuthStore((s) => s.user)
+  const isOperador = user?.tipo_usuario === 'operador'
+
+  const navItems = allNavItems.filter((item) => {
+    if (!item.roles) return true
+    if (!user) return false
+    return item.roles.includes(user.tipo_usuario)
+  })
+
+  useEffect(() => {
+    if (isOperador && view === 'home') {
+      setView('guiado')
+    }
+  }, [isOperador])
 
   if (view === 'home') {
     return (
@@ -48,20 +66,26 @@ export default function PickingPage() {
   return (
     <div>
       <div className="flex items-center gap-3 mb-4">
-        <button onClick={() => setView('home')} className="px-3 py-1.5 text-xs font-medium text-slate-500 bg-white/70 backdrop-blur rounded-xl border border-white/40 hover:bg-white hover:text-slate-700 transition-colors shadow-sm">← Volver</button>
-        <div className="flex gap-1.5 bg-white/40 backdrop-blur rounded-xl border border-white/40 p-1 shadow-sm">
-          {navItems.map((item) => (
-            <button key={item.key} onClick={() => setView(item.key)} className={`px-3 py-1.5 text-[11px] font-medium rounded-lg transition-all ${view === item.key ? 'bg-blue-600 text-white shadow-md' : 'text-slate-500 hover:bg-white/60 hover:text-slate-700'}`}>
-              {item.label}
-            </button>
-          ))}
-        </div>
+        {!isOperador && (
+          <button onClick={() => setView('home')} className="px-3 py-1.5 text-xs font-medium text-slate-500 bg-white/70 backdrop-blur rounded-xl border border-white/40 hover:bg-white hover:text-slate-700 transition-colors shadow-sm">← Volver</button>
+        )}
+        {!isOperador && (
+          <div className="flex gap-1.5 bg-white/40 backdrop-blur rounded-xl border border-white/40 p-1 shadow-sm">
+            {navItems.map((item) => (
+              <button key={item.key} onClick={() => setView(item.key)} className={`px-3 py-1.5 text-[11px] font-medium rounded-lg transition-all ${view === item.key ? 'bg-blue-600 text-white shadow-md' : 'text-slate-500 hover:bg-white/60 hover:text-slate-700'}`}>
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       {view === 'panel' && <KanbanPanel />}
       {view === 'ordenes' && <OrdenesABM />}
       {view === 'detalles' && <DetallesView />}
+      {view === 'calculadora' && <CalculadoraPicking />}
       {view === 'guiado' && <PickingGuiado />}
       {view === 'supervisor' && <PickingSupervisor />}
+      {view === 'crear' && <CrearOrdenPicking />}
     </div>
   )
 }
@@ -178,9 +202,9 @@ function KanbanPanel() {
   const iic = (key: string) => `w-full px-3 py-2 border rounded-lg ${incidenciaErrors[key] ? 'border-red-500' : ''}`
 
   // Definición de los estados del Kanban y sus estilos/label
-  const estados: OrdenPicking['estado'][] = ['pendiente', 'en_proceso', 'completado', 'cancelado']
-  const estadoColors: Record<string, string> = { pendiente: 'bg-yellow-50 border-yellow-300', en_proceso: 'bg-blue-50 border-blue-300', completado: 'bg-green-50 border-green-300', cancelado: 'bg-red-50 border-red-300' }
-  const estadoLabels = { pendiente: 'Pendientes', en_proceso: 'En Proceso', completado: 'Completadas', cancelado: 'Canceladas' }
+  const estados: OrdenPicking['estado'][] = ['pendiente', 'asignado', 'en_proceso', 'completado', 'cancelado']
+  const estadoColors: Record<string, string> = { pendiente: 'bg-yellow-50 border-yellow-300', asignado: 'bg-purple-50 border-purple-300', en_proceso: 'bg-blue-50 border-blue-300', completado: 'bg-green-50 border-green-300', cancelado: 'bg-red-50 border-red-300' }
+  const estadoLabels = { pendiente: 'Pendientes', asignado: 'Asignadas', en_proceso: 'En Proceso', completado: 'Completadas', cancelado: 'Canceladas' }
 
   const confirmTitle = confirmAction?.action === 'iniciar' ? 'Iniciar Orden' : confirmAction?.action === 'completar' ? 'Completar Orden' : 'Cancelar Orden'
   const confirmActionLabel = confirmAction?.action === 'iniciar' ? 'Iniciar' : confirmAction?.action === 'completar' ? 'Completar' : 'Cancelar'
@@ -590,6 +614,129 @@ function DetallesView() {
           </div>
         </form>
       </Modal>
+    </div>
+  )
+}
+
+/**
+ * Calculadora de Picking FEFO/FIFO.
+ * Permite seleccionar un producto, cantidad y estrategia (FEFO = Primero en Vencer,
+ * FIFO = Primero en Entrar), y calcula qué lotes/ubicaciones se deben pickear
+ * para cubrir la cantidad solicitada.
+ *
+ * Estado:
+ *   - productos: lista para el selector.
+ *   - selectedProducto / cantidad / estrategia: parámetros del cálculo.
+ *   - result: resultado del cálculo (lista de picks, info de completitud).
+ *   - error: mensaje de error si el cálculo falla.
+ *
+ * Llamadas API:
+ *   - productoService.list()
+ *   - inventarioService.picking(producto, cantidad, estrategia)
+ */
+function CalculadoraPicking() {
+  const [productos, setProductos] = useState<Producto[]>([])
+  const [selectedProducto, setSelectedProducto] = useState('')
+  const [cantidad, setCantidad] = useState('')
+  const [estrategia, setEstrategia] = useState<string>('fefo')
+  const [result, setResult] = useState<PickingResult | null>(null)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+  const addToast = useToastStore((state) => state.addToast)
+
+  useEffect(() => {
+    productoService.list().then(({ data }) => setProductos(data.results)).catch(() => { addToast('error', 'Error al cargar productos') })
+  }, [])
+
+  const handleCalcular = async () => {
+    if (!selectedProducto) return
+    const num = parseFloat(cantidad)
+    if (isNaN(num) || num <= 0) {
+      setError('La cantidad debe ser mayor a 0')
+      return
+    }
+    setError(''); setResult(null); setLoading(true)
+    try {
+      const { data } = await inventarioService.picking(selectedProducto, num, estrategia)
+      setResult(data)
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { data?: { error?: string } } }
+      setError(axiosErr.response?.data?.error || 'Error al calcular')
+    } finally { setLoading(false) }
+  }
+
+  return (
+    <div>
+      <div className="flex flex-wrap justify-between items-center gap-4 mb-4 bg-white/70 backdrop-blur-xl border border-white/40 rounded-2xl shadow-[0_4px_16px_rgba(0,0,0,0.06)] p-4">
+        <h2 className="text-xl font-bold text-gray-800">Calculadora Picking FEFO/FIFO</h2>
+      </div>
+
+      <div className="bg-white/70 backdrop-blur-xl border border-white/40 rounded-2xl shadow-[0_4px_16px_rgba(0,0,0,0.06)] p-6 mb-4">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+          <div>
+            <label className="block text-sm font-medium mb-1">Producto</label>
+            <select value={selectedProducto} onChange={(e) => setSelectedProducto(e.target.value)} className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+              <option value="">Seleccionar</option>
+              {(productos ?? []).map((p) => <option key={p.idproducto} value={p.idproducto}>{p.codigo} - {p.nombre}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">Cantidad a Pickear</label>
+            <input type="number" step="0.01" value={cantidad} onChange={(e) => setCantidad(e.target.value)} className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">Estrategia</label>
+            <select value={estrategia} onChange={(e) => setEstrategia(e.target.value)} className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+              <option value="fefo">FEFO (Primero en Vencer)</option>
+              <option value="fifo">FIFO (Primero en Entrar)</option>
+            </select>
+          </div>
+          <button onClick={handleCalcular} disabled={loading || !selectedProducto || !cantidad}
+            className="bg-blue-600 text-white px-6 py-2 rounded-xl hover:bg-blue-700 disabled:opacity-50 transition-colors text-sm font-medium shadow-sm">
+            {loading ? 'Calculando...' : 'Calcular Picking'}
+          </button>
+        </div>
+      </div>
+
+      {error && <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-2xl mb-4">{error}</div>}
+
+      {result && (
+        <div className="bg-white/70 backdrop-blur-xl border border-white/40 rounded-2xl shadow-[0_4px_16px_rgba(0,0,0,0.06)] p-6">
+          <div className="flex justify-between items-start mb-4">
+            <div>
+              <h3 className="text-lg font-semibold text-gray-800">{result.producto?.nombre}</h3>
+              <p className="text-sm text-gray-500">Código: {result.producto?.codigo} | Estrategia: <span className="font-bold text-blue-600">{result.estrategia}</span></p>
+            </div>
+            <div className={`text-sm px-3 py-1 rounded-full ${result.completo ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+              {result.completo ? 'Completo' : `Faltante: ${result.faltante}`}
+            </div>
+          </div>
+          <div className="overflow-hidden rounded-xl border border-gray-200">
+            <table className="min-w-full">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">#</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Ubicación</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Lote</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Vencimiento</th>
+                  <th className="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Cantidad Pickear</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {(result.picking ?? []).map((pick, idx) => (
+                  <tr key={idx} className="hover:bg-slate-50/50 transition-colors">
+                    <td className="px-4 py-3 text-sm text-gray-700">{idx + 1}</td>
+                    <td className="px-4 py-3 text-sm text-gray-700 font-mono">{pick.ubicacion_codigo}</td>
+                    <td className="px-4 py-3 text-sm text-gray-700">{pick.lote_numero || '—'}</td>
+                    <td className="px-4 py-3 text-sm text-gray-700">{pick.vencimiento || '—'}</td>
+                    <td className="px-4 py-3 text-sm text-right font-bold text-gray-700">{pick.cantidad_pickear} {result.producto?.unidad_medida}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

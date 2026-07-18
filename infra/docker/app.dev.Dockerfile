@@ -2,7 +2,8 @@ FROM node:22-alpine
 
 WORKDIR /app
 
-COPY frontend/app/package.json frontend/app/package-lock.json ./
+COPY frontend/package.json frontend/package-lock.json ./
+COPY frontend/app/package.json ./app/
 RUN npm ci
 
 COPY frontend/app/ ./

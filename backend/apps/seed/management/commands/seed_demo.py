@@ -8,10 +8,11 @@ Puebla la base de datos con:
 
 from django.core.management.base import BaseCommand
 from apps.base import audit_signals
-from src.infrastructure.models.empresa_model import Empresa, Sucursal
+from src.infrastructure.models.empresa_model import Empresa, Sucursal, Almacen
 from src.infrastructure.models.layout_model import Zona, Estante, Nivel, Ubicacion, NodoRuta, AristaRuta, Camino
 from src.infrastructure.models.inventario_model import Categoria, Producto, Lote, Inventario, PresentacionProducto
 from src.infrastructure.models.seguridad_model import Permiso, Rol, RolPermiso, Usuario, UsuarioRol
+from src.infrastructure.models.picking_model import TipoVehiculo, Vehiculo
 from apps.layout.services import generar_grafo_rutas
 
 
@@ -33,6 +34,7 @@ class Command(BaseCommand):
             self._seed_usuarios()
             self._seed_layout_suc002()
             self._seed_productos_demo()
+            self._seed_vehiculos()
             self._print_summary()
         finally:
             audit_signals.AUDIT_ENABLED = True
@@ -109,38 +111,63 @@ class Command(BaseCommand):
 
     def _seed_permisos(self):
         self._section('🔑 Permisos:')
-        permisos_data = [
-            ('ver_empresa', 'Ver Empresas', 'Visualizar listado y detalle de empresas'),
-            ('crear_empresa', 'Crear Empresas', 'Registrar nuevas empresas'),
-            ('editar_empresa', 'Editar Empresas', 'Modificar datos de empresas'),
-            ('eliminar_empresa', 'Eliminar Empresas', 'Desactivar empresas'),
-            ('ver_sucursal', 'Ver Sucursales', 'Visualizar sucursales'),
-            ('crear_sucursal', 'Crear Sucursales', 'Registrar nuevas sucursales'),
-            ('editar_sucursal', 'Editar Sucursales', 'Modificar sucursales'),
-            ('eliminar_sucursal', 'Eliminar Sucursales', 'Desactivar sucursales'),
-            ('ver_almacen', 'Ver Almacenes', 'Visualizar almacenes'),
-            ('crear_almacen', 'Crear Almacenes', 'Registrar nuevos almacenes'),
-            ('editar_almacen', 'Editar Almacenes', 'Modificar almacenes'),
-            ('eliminar_almacen', 'Eliminar Almacenes', 'Desactivar almacenes'),
-            ('ver_seguridad', 'Ver Seguridad', 'Visualizar usuarios, roles y permisos'),
-            ('gestionar_seguridad', 'Gestionar Seguridad', 'Crear/editar usuarios, roles y permisos'),
-            ('ver_layout', 'Ver Layout', 'Visualizar layout del almacén'),
-            ('gestionar_layout', 'Gestionar Layout', 'Crear/editar zonas, caminos y estantes'),
-            ('ver_inventario', 'Ver Inventario', 'Visualizar productos, stock y kardex'),
-            ('gestionar_inventario', 'Gestionar Inventario', 'Crear/editar productos, lotes y stock'),
-            ('ver_picking', 'Ver Picking', 'Visualizar órdenes de picking'),
-            ('gestionar_picking', 'Gestionar Picking', 'Crear/editar órdenes y reportar incidencias'),
-            ('ver_transferencia', 'Ver Transferencias', 'Visualizar transferencias'),
-            ('gestionar_transferencia', 'Gestionar Transferencias', 'Crear/enviar/recibir transferencias'),
-            ('ver_dashboard', 'Ver Dashboard', 'Visualizar KPIs y estadísticas'),
+        grupos_data = [
+            ('grp_empresa', 'Empresa', 'Gestión de empresas'),
+            ('grp_sucursal', 'Sucursal', 'Gestión de sucursales'),
+            ('grp_almacen', 'Almacén', 'Gestión de almacenes'),
+            ('grp_seguridad', 'Seguridad', 'Gestión de usuarios, roles y permisos'),
+            ('grp_layout', 'Layout', 'Gestión de layout del almacén'),
+            ('grp_inventario', 'Inventario', 'Gestión de inventario'),
+            ('grp_picking', 'Picking', 'Gestión de picking'),
+            ('grp_transferencia', 'Transferencias', 'Gestión de transferencias'),
+            ('grp_dashboard', 'Dashboard', 'Panel de control'),
         ]
         self._permisos = {}
-        for codigo, nombre, descripcion in permisos_data:
-            p, created = Permiso.objects.get_or_create(
+        for codigo, nombre, descripcion in grupos_data:
+            p, _ = Permiso.objects.get_or_create(
                 codigo=codigo, defaults={'nombre': nombre, 'descripcion': descripcion},
             )
             self._permisos[codigo] = p
-        self._log('🔑', 'Permisos', len(permisos_data))
+
+        permisos_data = [
+            ('ver_empresa', 'Ver Empresas', 'Visualizar listado y detalle de empresas', 'grp_empresa'),
+            ('crear_empresa', 'Crear Empresas', 'Registrar nuevas empresas', 'grp_empresa'),
+            ('editar_empresa', 'Editar Empresas', 'Modificar datos de empresas', 'grp_empresa'),
+            ('eliminar_empresa', 'Eliminar Empresas', 'Desactivar empresas', 'grp_empresa'),
+            ('ver_sucursal', 'Ver Sucursales', 'Visualizar sucursales', 'grp_sucursal'),
+            ('crear_sucursal', 'Crear Sucursales', 'Registrar nuevas sucursales', 'grp_sucursal'),
+            ('editar_sucursal', 'Editar Sucursales', 'Modificar sucursales', 'grp_sucursal'),
+            ('eliminar_sucursal', 'Eliminar Sucursales', 'Desactivar sucursales', 'grp_sucursal'),
+            ('ver_almacen', 'Ver Almacenes', 'Visualizar almacenes', 'grp_almacen'),
+            ('crear_almacen', 'Crear Almacenes', 'Registrar nuevos almacenes', 'grp_almacen'),
+            ('editar_almacen', 'Editar Almacenes', 'Modificar almacenes', 'grp_almacen'),
+            ('eliminar_almacen', 'Eliminar Almacenes', 'Desactivar almacenes', 'grp_almacen'),
+            ('ver_seguridad', 'Ver Seguridad', 'Visualizar usuarios, roles y permisos', 'grp_seguridad'),
+            ('gestionar_seguridad', 'Gestionar Seguridad', 'Crear/editar usuarios, roles y permisos', 'grp_seguridad'),
+            ('ver_layout', 'Ver Layout', 'Visualizar layout del almacén', 'grp_layout'),
+            ('gestionar_layout', 'Gestionar Layout', 'Crear/editar zonas, caminos y estantes', 'grp_layout'),
+            ('ver_inventario', 'Ver Inventario', 'Visualizar productos, stock y kardex', 'grp_inventario'),
+            ('gestionar_inventario', 'Gestionar Inventario', 'Crear/editar productos, lotes y stock', 'grp_inventario'),
+            ('ver_picking', 'Ver Picking', 'Visualizar órdenes de picking', 'grp_picking'),
+            ('gestionar_picking', 'Gestionar Picking', 'Crear/editar órdenes y reportar incidencias', 'grp_picking'),
+            ('ver_transferencia', 'Ver Transferencias', 'Visualizar transferencias', 'grp_transferencia'),
+            ('gestionar_transferencia', 'Gestionar Transferencias', 'Crear/enviar/recibir transferencias', 'grp_transferencia'),
+            ('ver_dashboard', 'Ver Dashboard', 'Visualizar KPIs y estadísticas', 'grp_dashboard'),
+        ]
+        for codigo, nombre, descripcion, grupo_codigo in permisos_data:
+            p, _ = Permiso.objects.get_or_create(
+                codigo=codigo,
+                defaults={
+                    'nombre': nombre,
+                    'descripcion': descripcion,
+                    'idpadre': self._permisos[grupo_codigo],
+                },
+            )
+            if p.idpadre_id != self._permisos[grupo_codigo].idpermiso:
+                p.idpadre = self._permisos[grupo_codigo]
+                p.save(update_fields=['idpadre'])
+            self._permisos[codigo] = p
+        self._log('🔑', 'Permisos', len(permisos_data) + len(grupos_data))
 
     # ------------------------------------------------------------------
     # roles
@@ -195,6 +222,15 @@ class Command(BaseCommand):
         suc002, _ = Sucursal.objects.get_or_create(
             idempresa=self._empresa, codigo='SUC-002',
             defaults={'nombre': 'Sucursal 1', 'direccion': ''},
+        )
+
+        Almacen.objects.get_or_create(
+            idsucursal=suc002, codigo='ALM-001',
+            defaults={'nombre': 'Almacen 1', 'ancho': 55, 'alto': 30, 'capacidadmaxima': 3000},
+        )
+        Almacen.objects.get_or_create(
+            idsucursal=suc002, codigo='ALM-002',
+            defaults={'nombre': 'Zona Picking', 'ancho': 40, 'alto': 30, 'capacidadmaxima': 2000},
         )
 
         # Superadmin
@@ -308,6 +344,18 @@ class Command(BaseCommand):
             z_refs[tipo + '_' + nombre.replace(' ', '')] = z
 
         self._log('🗺', 'Zonas', len(zonas_data))
+
+        # Vincular zonas con almacenes
+        almacen_alm1 = Almacen.objects.filter(idsucursal=suc002, codigo='ALM-001').first()
+        almacen_pick = Almacen.objects.filter(idsucursal=suc002, codigo='ALM-002').first()
+        zona_alm1 = z_refs.get('almacen_Almacen1')
+        zona_pick = z_refs.get('almacen_ZonaPicking')
+        if zona_alm1 and almacen_alm1:
+            zona_alm1.idalmacen = almacen_alm1
+            zona_alm1.save(update_fields=['idalmacen'])
+        if zona_pick and almacen_pick:
+            zona_pick.idalmacen = almacen_pick
+            zona_pick.save(update_fields=['idalmacen'])
 
         # Estantes (13)
         almacen1 = z_refs.get('almacen_Almacen1', next(iter(z_refs.values())))
@@ -499,6 +547,39 @@ class Command(BaseCommand):
         self._log('📊', 'Inventario', Inventario.objects.count())
 
     # ------------------------------------------------------------------
+    # vehículos
+    # ------------------------------------------------------------------
+
+    def _seed_vehiculos(self):
+        self._section('🚛 VEHÍCULOS DE ALMACÉN')
+        sucursal = Sucursal.objects.first()
+        if not sucursal:
+            self._log('⚠', 'No hay sucursales, omitiendo vehículos')
+            return
+
+        tipos_data = [
+            {'nombre': 'Carrito Manual', 'descripcion': 'Carrito de mano para picking ligero', 'largo_cm': 120, 'ancho_cm': 60, 'alto_cm': 170, 'capacidad_peso_kg': 300, 'capacidad_volumen_m3': 0.5, 'icono': '🛒'},
+            {'nombre': 'Transpaleta', 'descripcion': 'Transpaleta eléctrica para pallets', 'largo_cm': 180, 'ancho_cm': 80, 'alto_cm': 120, 'capacidad_peso_kg': 1500, 'capacidad_volumen_m3': 1.0, 'icono': '🚜'},
+            {'nombre': 'Montacargas', 'descripcion': 'Montacargas para cargas pesadas y alturas', 'largo_cm': 250, 'ancho_cm': 120, 'alto_cm': 220, 'capacidad_peso_kg': 2000, 'capacidad_volumen_m3': 1.5, 'icono': '🏗️'},
+            {'nombre': 'Preparador de Pedidos', 'descripcion': 'Vehículo preparado para picking en altura', 'largo_cm': 200, 'ancho_cm': 100, 'alto_cm': 300, 'capacidad_peso_kg': 500, 'capacidad_volumen_m3': 0.8, 'icono': '📦'},
+        ]
+        tipos_creados = []
+        for td in tipos_data:
+            obj, created = self._safe_get_or_create(TipoVehiculo, {'nombre': td['nombre']}, td)
+            tipos_creados.append(obj)
+        self._log('🚛', 'Tipos de Vehículo', TipoVehiculo.objects.count())
+
+        vehiculos_data = [
+            {'codigo': 'VH-001', 'idsucursal': sucursal, 'idtipovehiculo': tipos_creados[0], 'estado_vehiculo': 'disponible'},
+            {'codigo': 'VH-002', 'idsucursal': sucursal, 'idtipovehiculo': tipos_creados[0], 'estado_vehiculo': 'disponible'},
+            {'codigo': 'VH-003', 'idsucursal': sucursal, 'idtipovehiculo': tipos_creados[1], 'estado_vehiculo': 'disponible'},
+            {'codigo': 'VH-004', 'idsucursal': sucursal, 'idtipovehiculo': tipos_creados[2], 'estado_vehiculo': 'mantenimiento'},
+        ]
+        for vd in vehiculos_data:
+            self._safe_get_or_create(Vehiculo, {'codigo': vd['codigo'], 'idsucursal': vd['idsucursal']}, vd)
+        self._log('🚛', 'Vehículos', Vehiculo.objects.count())
+
+    # ------------------------------------------------------------------
     # summary
     # ------------------------------------------------------------------
 
@@ -513,6 +594,7 @@ class Command(BaseCommand):
             ('Zonas', Zona), ('Estantes', Estante), ('Niveles', Nivel), ('Ubicaciones', Ubicacion),
             ('Caminos', Camino), ('NodoRuta', NodoRuta),
             ('Productos', Producto), ('Presentaciones', PresentacionProducto), ('Lotes', Lote), ('Inventario', Inventario),
+            ('Tipos Vehículo', TipoVehiculo), ('Vehículos', Vehiculo),
         ]:
             count = modelo.objects.count()
             self.stdout.write(f'  {"✅" if count > 0 else "⚠"} {nombre}: {count}')

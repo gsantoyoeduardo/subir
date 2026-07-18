@@ -1,5 +1,5 @@
-﻿import api from './axios'
-import type { Categoria, Producto, Lote, InventarioItem, KardexItem, PickingResult, PresentacionProducto, ApiListResponse } from '../types'
+﻿import type { Categoria, Producto, Lote, InventarioItem, StockPorAlmacenItem, KardexItem, PickingResult, PresentacionProducto, ApiListResponse } from '../types'
+import api from './axios'
 
 export const categoriaService = {
   list: (raiz?: boolean) => api.get<ApiListResponse<Categoria>>('/api/categorias/', { params: raiz ? { raiz: 'true' } : {} }),
@@ -22,6 +22,7 @@ export const productoService = {
   getLotes: (id: string) => api.get<Lote[]>(`/api/productos/${id}/lotes/`),
   getInventario: (id: string) => api.get<InventarioItem[]>(`/api/productos/${id}/inventario/`),
   getKardex: (id: string) => api.get<KardexItem[]>(`/api/productos/${id}/kardex/`),
+  getStockPorAlmacen: (id: string) => api.get<StockPorAlmacenItem[]>(`/api/productos/${id}/stock-por-almacen/`),
 }
 
 export const loteService = {
@@ -34,7 +35,7 @@ export const loteService = {
 }
 
 export const inventarioService = {
-  list: (idproducto?: string, idubicacion?: string) => api.get<ApiListResponse<InventarioItem>>('/api/inventarios/', { params: { idproducto, idubicacion } }),
+  list: (idproducto?: string, idubicacion?: string, idalmacen?: string) => api.get<ApiListResponse<InventarioItem>>('/api/inventarios/', { params: { idproducto, idubicacion, idalmacen } }),
   get: (id: string) => api.get<InventarioItem>(`/api/inventarios/${id}/`),
   create: (data: Record<string, unknown>) => api.post<InventarioItem>('/api/inventarios/', data),
   update: (id: string, data: Record<string, unknown>) => api.put<InventarioItem>(`/api/inventarios/${id}/`, data),

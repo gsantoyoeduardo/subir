@@ -70,7 +70,7 @@ class ProductoListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Producto
-        fields = ['idproducto', 'codigo', 'nombre', 'idcategoria', 'categoria_nombre', 'unidad_medida', 'precio_costo', 'precio_venta', 'maneja_lotes', 'estado', 'stock_total']
+        fields = ['idproducto', 'codigo', 'nombre', 'descripcion', 'idcategoria', 'categoria_nombre', 'unidad_medida', 'peso', 'precio_costo', 'precio_venta', 'stock_minimo', 'stock_maximo', 'maneja_lotes', 'estado', 'stock_total']
 
     def get_stock_total(self, obj):
         from django.db.models import Sum
@@ -133,3 +133,14 @@ class PresentacionProductoSerializer(serializers.ModelSerializer):
     class Meta:
         model = PresentacionProducto
         fields = '__all__'
+
+    def validate(self, data):
+        idproducto = data.get('idproducto') or getattr(self.instance, 'idproducto_id', None)
+        tipo = data.get('tipo') or getattr(self.instance, 'tipo', None)
+        if tipo == 'unidad' and idproducto:
+            qs = PresentacionProducto.objects.filter(idproducto_id=idproducto, tipo='unidad')
+            if self.instance:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                raise serializers.ValidationError('Solo puede haber una presentación tipo "unidad" por producto.')
+        return data

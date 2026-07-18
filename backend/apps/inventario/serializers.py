@@ -36,7 +36,7 @@ class ProductoListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Producto
-        fields = ['idproducto', 'codigo', 'nombre', 'idcategoria', 'categoria_nombre', 'unidad_medida', 'precio_costo', 'precio_venta', 'maneja_lotes', 'estado', 'stock_total']
+        fields = ['idproducto', 'codigo', 'nombre', 'descripcion', 'idcategoria', 'categoria_nombre', 'unidad_medida', 'peso', 'precio_costo', 'precio_venta', 'stock_minimo', 'stock_maximo', 'maneja_lotes', 'estado', 'stock_total']
 
     def get_stock_total(self, obj):
         from django.db.models import Sum

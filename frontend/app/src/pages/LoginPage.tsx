@@ -61,12 +61,14 @@ export default function LoginPage() {
     }`
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-100 via-blue-50 to-slate-100 px-4">
-      <form onSubmit={handleSubmit} className="bg-white p-8 sm:p-10 rounded-xl shadow-sm border border-gray-200 w-full max-w-md transition-all duration-200">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-100 via-blue-50 to-slate-100 px-4 relative overflow-hidden">
+      <div className="absolute top-20 -left-20 w-72 h-72 bg-blue-200/30 rounded-full blur-3xl" />
+      <div className="absolute bottom-20 -right-20 w-80 h-80 bg-indigo-200/20 rounded-full blur-3xl" />
+
+      <form onSubmit={handleSubmit} className="bg-white/70 backdrop-blur-xl border border-white/40 rounded-2xl p-8 sm:p-10 w-full max-w-md relative z-10 shadow-[0_8px_32px_rgba(0,0,0,0.08),0_2px_8px_rgba(0,0,0,0.04)] transition-all duration-200">
         <div className="flex flex-col items-center mb-8">
-          <img src="/logoborde.png" alt="SIPRO" className="h-16 sm:h-20 w-auto mb-3" />
-          <h1 className="text-xl font-bold text-gray-800">SIPRO WMS</h1>
-          <p className="text-sm text-gray-400">Sistema de Gestión de Almacenes</p>
+          <img src="/logo.png" alt="SIPRO" className="h-16 sm:h-20 w-auto mb-3" />
+          <h1 className="text-xl font-bold text-gray-800">Bienvenido</h1>
         </div>
 
         {error && (
@@ -146,7 +148,7 @@ export default function LoginPage() {
         </button>
 
         <p className="text-center text-xs text-gray-400 mt-8">
-          &copy; {new Date().getFullYear()} SIPRO WMS. Todos los derechos reservados.
+          &copy; {new Date().getFullYear()} SIPRO. Todos los derechos reservados.
         </p>
       </form>
     </div>

@@ -22,14 +22,17 @@ export interface Rol {
   descripcion: string | null
   estado: boolean
   permisos?: Permiso[]
+  permisos_detalle?: Permiso[]
 }
 
 export interface Permiso {
   idpermiso: string
+  idpadre: string | null
   codigo: string
   nombre: string
   descripcion: string | null
   estado: boolean
+  hijos?: Permiso[]
 }
 
 export interface Empresa {
@@ -341,6 +344,13 @@ export interface InventarioItem {
   estado: boolean
 }
 
+export interface StockPorAlmacenItem {
+  idalmacen: string
+  almacen_nombre: string
+  sucursal_nombre: string
+  cantidad: number
+}
+
 export interface KardexItem {
   idkardex: string
   idproducto: string
@@ -385,17 +395,25 @@ export interface PickingResult {
 export interface OrdenPicking {
   idordenpicking: string
   idalmacen: string
+  idalmacen_destino: string | null
   idusuario: string | null
+  idvehiculo: string | null
+  idjornada: string | null
   numero_orden: string
-  estado: 'pendiente' | 'en_proceso' | 'completado' | 'cancelado'
+  estado: 'pendiente' | 'asignado' | 'en_proceso' | 'completado' | 'cancelado'
+  estrategia: 'fefo' | 'fifo'
   prioridad: number
   fecha_creacion: string
+  fecha_asignacion: string | null
   fecha_inicio: string | null
   fecha_completado: string | null
   notas: string | null
   detalles?: DetallePickingItem[]
   usuario_nombre?: string | null
   almacen_nombre?: string
+  almacen_destino_nombre?: string | null
+  vehiculo_codigo?: string | null
+  vehiculo_tipo?: string | null
   total_productos?: number
   total_pickeado?: number
 }
@@ -472,4 +490,123 @@ export interface DashboardKPI {
   transferencias: { pendientes: number; en_transito: number; transferencias_mes: number }
   movimientos_mes: { entradas: number; salidas: number; ajustes: number }
   ultimos_movimientos: Array<{ tipo: string; cantidad: number; producto: string; fecha: string }>
+}
+
+export interface TipoVehiculo {
+  idtipovehiculo: string
+  nombre: string
+  descripcion: string | null
+  largo_cm: number
+  ancho_cm: number
+  alto_cm: number
+  capacidad_peso_kg: number
+  capacidad_volumen_m3: number
+  icono: string | null
+  estado: boolean
+}
+
+export interface Vehiculo {
+  idvehiculo: string
+  idsucursal: string
+  idtipovehiculo: string
+  codigo: string
+  estado_vehiculo: 'disponible' | 'en_uso' | 'mantenimiento'
+  tipo_nombre?: string
+  tipo_largo_cm?: number
+  tipo_ancho_cm?: number
+  tipo_alto_cm?: number
+  tipo_capacidad_peso_kg?: number
+  tipo_capacidad_volumen_m3?: number
+  tipo_icono?: string | null
+  sucursal_nombre?: string
+  estado: boolean
+}
+
+export interface JornadaOperario {
+  idjornada: string
+  idusuario: string
+  idvehiculo: string
+  fecha_inicio: string
+  fecha_fin: string | null
+  estado_jornada: 'activa' | 'pausada' | 'finalizada'
+  usuario_nombre?: string
+  vehiculo_codigo?: string
+  vehiculo_tipo?: string
+  sucursal_nombre?: string
+  vehiculo_detalle?: Vehiculo
+  estado: boolean
+}
+
+export interface MiJornadaResponse {
+  jornada_activa: boolean
+  jornada: JornadaOperario | null
+}
+
+export interface OperadorActivo {
+  idjornada: string
+  idusuario: string
+  usuario_nombre: string
+  usuario_correo: string
+  vehiculo_codigo: string
+  vehiculo_tipo: string
+  sucursal_nombre: string
+  fecha_inicio: string
+  ordenes_activas: number
+}
+
+export interface ValidacionCapacidad {
+  vehiculo_codigo: string
+  vehiculo_tipo: string
+  capacidad_peso_kg: number
+  capacidad_volumen_m3: number
+  peso_total_kg: number
+  volumen_total_m3: number
+  peso_ok: boolean
+  volumen_ok: boolean
+  compatible: boolean
+  porcentaje_peso: number
+  porcentaje_volumen: number
+}
+
+export interface PasoRutaZonificado {
+  orden: number
+  iddetalle: string
+  producto_codigo: string
+  producto_nombre: string
+  cantidad_solicitada: number
+  cantidad_pickeada: number
+  ubicacion_codigo: string
+  idubicacion: string
+  idnodo: string
+  nodo_x: number
+  nodo_y: number
+  estado: string
+  lote_numero: string | null
+  zona_nombre: string
+  zona_codigo: string
+  estante_nombre: string
+  nivel_numero: number
+}
+
+export interface ZonaRuta {
+  idzona: string
+  nombre: string
+  codigo: string
+  tipo: string
+  color: string | null
+  estantes: Record<string, { idestante: string; nombre: string; codigo: string; niveles: number[] }>
+  pasos: PasoRutaZonificado[]
+}
+
+export interface RutaZonificadaResult {
+  orden_id: string
+  numero_orden: string
+  sucursal_id: string
+  nodo_inicio: { idnodo: string; x: number; y: number }
+  pasos: PasoRutaZonificado[]
+  zonas: ZonaRuta[]
+  total_zonas: number
+  distancia_total: number
+  total_pasos: number
+  estado_orden: string
 }

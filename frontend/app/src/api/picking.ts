@@ -1,5 +1,8 @@
 ﻿import api from './axios'
-import type { OrdenPicking, DetallePickingItem, IncidenciaItem, ApiListResponse } from '../types'
+import type {
+  OrdenPicking, DetallePickingItem, IncidenciaItem, ApiListResponse,
+  ValidacionCapacidad, RutaZonificadaResult,
+} from '../types'
 
 export const pickingService = {
   list: (idalmacen?: string, estado?: string) =>
@@ -8,15 +11,21 @@ export const pickingService = {
   create: (data: Record<string, unknown>) => api.post<OrdenPicking>('/api/ordenes-picking/', data),
   update: (id: string, data: Record<string, unknown>) => api.put<OrdenPicking>(`/api/ordenes-picking/${id}/`, data),
   remove: (id: string) => api.delete(`/api/ordenes-picking/${id}/`),
+  asignar: (id: string, idusuario: string) => api.post<OrdenPicking>(`/api/ordenes-picking/${id}/asignar/`, { idusuario }),
   iniciar: (id: string) => api.post(`/api/ordenes-picking/${id}/iniciar/`),
   completar: (id: string) => api.post(`/api/ordenes-picking/${id}/completar/`),
   cancelar: (id: string) => api.post(`/api/ordenes-picking/${id}/cancelar/`),
   getDetalles: (id: string) => api.get<DetallePickingItem[]>(`/api/ordenes-picking/${id}/detalles/`),
   createDetalle: (id: string, data: Record<string, unknown>) => api.post<DetallePickingItem>(`/api/ordenes-picking/${id}/detalles/`, data),
   getRuta: (id: string) => api.get<any>(`/api/ordenes-picking/${id}/ruta/`),
+  getRutaZonificada: (id: string) => api.get<RutaZonificadaResult>(`/api/ordenes-picking/${id}/ruta-zonificada/`),
   getProgreso: (id: string) => api.get<any>(`/api/ordenes-picking/${id}/progreso/`),
   enProgreso: () => api.get<any[]>('/api/ordenes-picking/en-progreso/'),
-  misAsignaciones: () => api.get<any[]>('/api/ordenes-picking/mis-asignaciones/'),
+  misAsignaciones: () => api.get<OrdenPicking[]>('/api/ordenes-picking/mis-asignaciones/'),
+  disponibles: (idalmacen?: string) =>
+    api.get<OrdenPicking[]>('/api/ordenes-picking/disponibles/', { params: idalmacen ? { idalmacen } : {} }),
+  validarCapacidad: (id: string, idvehiculo?: string) =>
+    api.get<ValidacionCapacidad>(`/api/ordenes-picking/${id}/validar-capacidad/`, { params: idvehiculo ? { idvehiculo } : {} }),
 }
 
 export const detallePickingService = {

@@ -9,10 +9,10 @@
     "shared"
   ],
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "lint": "eslint .",
-    "preview": "vite preview"
+    "dev": "npm run dev --workspace=app",
+    "build": "npm run build --workspace=app",
+    "lint": "npm run lint --workspace=app",
+    "preview": "npm run preview --workspace=app"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
