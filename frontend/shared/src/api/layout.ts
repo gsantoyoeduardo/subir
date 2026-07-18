@@ -31,7 +31,7 @@ export const estanteService = {
   remove: (id: string) => api.delete(`/estantes/${id}/`),
   toggleEstado: (id: string) => api.post(`/estantes/${id}/estado/`),
   getNiveles: (id: string) => api.get<Nivel[]>(`/estantes/${id}/niveles/`),
-  createNivel: (id: string, data: Record<string, unknown>) => api.post<Nivel>(`/estantes/${id}/niveles/`, data),
+  createNivel: (data: Record<string, unknown>) => api.post<Nivel>(`/niveles/`, data),
 }
 
 export const nivelService = {

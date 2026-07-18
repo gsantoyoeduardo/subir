@@ -6,6 +6,7 @@ from src.controllers.business.transferencia.urls import urlpatterns as transfere
 from src.controllers.seguridad.urls import urlpatterns as seguridad_urls
 from src.controllers.business.dashboard.urls import urlpatterns as dashboard_urls
 from src.controllers.business.empresa.urls import urlpatterns as empresa_urls
+from src.controllers.business.reportes.urls import urlpatterns as reportes_urls
 
 urlpatterns = [
     path('', include(inventario_urls)),
@@ -15,4 +16,5 @@ urlpatterns = [
     path('', include(seguridad_urls)),
     path('', include(dashboard_urls)),
     path('', include(empresa_urls)),
+    path('', include(reportes_urls)),
 ]

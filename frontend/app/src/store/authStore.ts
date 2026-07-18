@@ -7,6 +7,7 @@ interface User {
   apellidos: string
   correo: string
   usuario: string
+  idsucursal: string | null
 }
 
 interface AuthState {

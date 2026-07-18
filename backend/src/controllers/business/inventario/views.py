@@ -1,3 +1,4 @@
+from django.db.models import Sum
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -81,6 +82,33 @@ class ProductoViewSet(viewsets.ModelViewSet):
         kdx = Kardex.objects.filter(idproducto_id=pk).order_by('-fecha_movimiento')
         return Response(KardexSerializer(kdx, many=True).data)
 
+    @action(detail=True, methods=['get'], url_path='stock-por-almacen')
+    def stock_por_almacen(self, request, pk=None):
+        from src.infrastructure.models.empresa_model import Almacen
+        inventarios = Inventario.objects.filter(
+            idproducto_id=pk, cantidad__gt=0, estado=True
+        ).values(
+            'idubicacion__idnivel__idestante__idzona__idalmacen'
+        ).annotate(
+            total=Sum('cantidad')
+        )
+        result = []
+        for item in inventarios:
+            idalmacen = item['idubicacion__idnivel__idestante__idzona__idalmacen']
+            if not idalmacen:
+                continue
+            try:
+                almacen = Almacen.objects.select_related('idsucursal').get(idalmacen=idalmacen)
+                result.append({
+                    'idalmacen': str(idalmacen),
+                    'almacen_nombre': almacen.nombre,
+                    'sucursal_nombre': almacen.idsucursal.nombre,
+                    'cantidad': float(item['total']),
+                })
+            except Almacen.DoesNotExist:
+                continue
+        return Response(result)
+
 
 class LoteViewSet(viewsets.ModelViewSet):
     queryset = Lote.objects.select_related('idproducto__idcategoria').all()
@@ -102,17 +130,20 @@ class LoteViewSet(viewsets.ModelViewSet):
 
 
 class InventarioViewSet(viewsets.ModelViewSet):
-    queryset = Inventario.objects.select_related('idproducto__idcategoria', 'idubicacion__idnivel__idestante__idpasillo__idzona__idalmacen__idsucursal').all()
+    queryset = Inventario.objects.select_related('idproducto__idcategoria', 'idubicacion__idnivel__idestante__idzona__idalmacen__idsucursal').all()
     serializer_class = InventarioSerializer
 
     def get_queryset(self):
-        qs = Inventario.objects.select_related('idproducto__idcategoria', 'idubicacion__idnivel__idestante__idpasillo__idzona__idalmacen__idsucursal')
+        qs = Inventario.objects.select_related('idproducto__idcategoria', 'idubicacion__idnivel__idestante__idzona__idalmacen__idsucursal')
         idproducto = self.request.query_params.get('idproducto')
         if idproducto:
             qs = qs.filter(idproducto_id=idproducto)
         idubicacion = self.request.query_params.get('idubicacion')
         if idubicacion:
             qs = qs.filter(idubicacion_id=idubicacion)
+        idalmacen = self.request.query_params.get('idalmacen')
+        if idalmacen:
+            qs = qs.filter(idubicacion__idnivel__idestante__idzona__idalmacen_id=idalmacen)
         return qs
 
     @action(detail=True, methods=['patch'], url_path='estado')
@@ -173,3 +204,12 @@ class PresentacionProductoViewSet(viewsets.ModelViewSet):
         if idproducto:
             qs = qs.filter(idproducto_id=idproducto)
         return qs
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        if instance.tipo == 'unidad':
+            return Response(
+                {'error': 'No se puede eliminar la presentación tipo "unidad".'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return super().destroy(request, *args, **kwargs)

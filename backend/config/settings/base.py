@@ -43,6 +43,7 @@ LOCAL_APPS = [
     'apps.picking',
     'apps.transferencia',
     'apps.dashboard',
+    'apps.reportes',
     'apps.seed',
 ]
 

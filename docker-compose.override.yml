@@ -9,6 +9,7 @@ services:
       - ./frontend/app/src:/app/src
       - ./frontend/app/public:/app/public
       - ./frontend/app/index.html:/app/index.html
+      - ./frontend/app/vite.config.ts:/app/vite.config.ts
       - ./frontend/shared:/shared
     command: npm run dev
     environment:

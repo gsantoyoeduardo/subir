@@ -28,7 +28,7 @@ export const sucursalService = {
 }
 
 export const almacenService = {
-  list: () => api.get<ApiListResponse<Almacen>>('/api/almacenes/'),
+  list: (idsucursal?: string) => api.get<ApiListResponse<Almacen>>('/api/almacenes/', { params: idsucursal ? { idsucursal } : {} }),
   get: (id: string) => api.get<Almacen>(`/api/almacenes/${id}/`),
   create: (data: Partial<Almacen>) => api.post<Almacen>('/api/almacenes/', data),
   update: (id: string, data: Partial<Almacen>) => api.put<Almacen>(`/api/almacenes/${id}/`, data),

@@ -1,15 +1,25 @@
-﻿import { useState } from 'react'
+﻿import { useState, useEffect } from 'react'
 import { Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
+import { jornadaService } from '../api/vehiculos'
+import type { MiJornadaResponse } from '../types'
 
-const menuItems = [
+interface MenuItem {
+  label: string
+  path: string
+  icon: React.FC
+  roles?: string[]
+}
+
+const menuItems: MenuItem[] = [
   { label: 'Inicio', path: '/', icon: DashboardIcon },
-  { label: 'Layout', path: '/infraestructura', icon: BuildingIcon },
-  { label: 'Usuarios', path: '/usuarios', icon: UsersIcon },
+  { label: 'Layout', path: '/infraestructura', icon: BuildingIcon, roles: ['admin_empresa'] },
+  { label: 'Usuarios', path: '/usuarios', icon: UsersIcon, roles: ['admin_empresa'] },
   { label: 'Catálogo', path: '/inventario', icon: BoxesIcon },
   { label: 'Picking', path: '/picking', icon: CheckIcon },
-  { label: 'Transferencias', path: '/transferencias', icon: TruckIcon },
-  { label: 'Reportes', path: '/reportes', icon: ReportIcon },
+  { label: 'Vehículos', path: '/vehiculos', icon: ForkliftIcon, roles: ['admin_empresa'] },
+  { label: 'Transferencias', path: '/transferencias', icon: TruckIcon, roles: ['admin_empresa'] },
+  { label: 'Reportes', path: '/reportes', icon: ReportIcon, roles: ['admin_empresa'] },
 ]
 
 function getInitials(nombre: string): string {
@@ -23,12 +33,28 @@ function getInitials(nombre: string): string {
 
 export default function Layout() {
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [jornada, setJornada] = useState<MiJornadaResponse | null>(null)
   const navigate = useNavigate()
   const location = useLocation()
   const user = useAuthStore((state) => state.user)
   const logout = useAuthStore((state) => state.logout)
   const userName = user ? `${user.nombres} ${user.apellidos}` : 'Usuario'
   const initials = getInitials(user?.nombres || 'U')
+  const isOperador = user?.tipo_usuario === 'operador'
+
+  const filteredMenuItems = menuItems.filter((item) => {
+    if (!item.roles) return true
+    if (!user) return false
+    return item.roles.includes(user.tipo_usuario)
+  })
+
+  useEffect(() => {
+    if (isOperador) {
+      jornadaService.miJornada()
+        .then(({ data }) => setJornada(data))
+        .catch(() => {})
+    }
+  }, [isOperador])
 
   return (
     <div className="relative h-screen bg-gradient-to-br from-slate-100 via-blue-50 to-slate-100 overflow-hidden">
@@ -62,7 +88,19 @@ export default function Layout() {
           </div>
           <div className="hidden md:flex flex-col">
             <span className="text-sm font-semibold text-white">{userName}</span>
-            <span className="text-xs text-white/80">{user?.correo}</span>
+            <span className="text-xs text-white/80 flex items-center gap-1.5">
+              {user?.correo}
+              {isOperador && jornada && (
+                <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium ${
+                  jornada.jornada_activa
+                    ? 'bg-green-400/30 text-green-100'
+                    : 'bg-red-400/30 text-red-100'
+                }`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${jornada.jornada_activa ? 'bg-green-300 animate-pulse' : 'bg-red-300'}`} />
+                  {jornada.jornada_activa ? `Activo: ${jornada.jornada?.vehiculo_codigo}` : 'Inactivo'}
+                </span>
+              )}
+            </span>
           </div>
         </div>
         
@@ -104,7 +142,7 @@ export default function Layout() {
           ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
         `}>
           <nav className="flex-1 py-8 px-2 space-y-2 overflow-y-auto">
-            {menuItems.map((item) => {
+            {filteredMenuItems.map((item) => {
               const isActive = location.pathname === item.path
                 || (item.path !== '/' && location.pathname.startsWith(item.path + '/'))
               return (
@@ -239,6 +277,20 @@ function ReportIcon() {
       <polyline points="14 2 14 8 20 8" />
       <line x1="16" y1="13" x2="8" y2="13" />
       <line x1="16" y1="17" x2="8" y2="17" />
+    </svg>
+  )
+}
+
+function ForkliftIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M2 17h4v4H2z" />
+      <path d="M18 17h4v4h-4z" />
+      <path d="M6 17h12" />
+      <path d="M6 17V9h8v8" />
+      <path d="M14 9l4-4v12" />
+      <path d="M10 5h4" />
+      <path d="M10 5v4" />
     </svg>
   )
 }

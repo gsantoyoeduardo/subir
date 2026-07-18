@@ -124,8 +124,17 @@ class Permiso(AuditableBaseModel):
         codigo: Identificador único del permiso (ej. 'productos.crear').
         nombre: Nombre legible del permiso (ej. 'Crear Producto').
         descripcion: Explicación de qué acción autoriza el permiso.
+        idpadre: Permiso padre que agrupa este permiso (ej. 'Sucursal' agrupa ver/crear/editar/eliminar).
     """
     idpermiso = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    idpadre = models.ForeignKey(
+        'self',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='hijos',
+        db_column='idpadre'
+    )
     codigo = models.CharField(max_length=50, unique=True)
     nombre = models.CharField(max_length=100)
     descripcion = models.TextField(null=True, blank=True)

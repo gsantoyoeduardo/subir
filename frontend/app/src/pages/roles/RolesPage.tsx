@@ -1,9 +1,4 @@
-﻿/**
- * Página de administración de Roles y Permisos.
- * Permite gestionar roles del sistema (CRUD), activar/desactivar,
- * y asignar permisos a cada rol mediante un modal independiente.
- */
-import { useState, useEffect } from 'react'
+﻿import { useState, useEffect, useMemo } from 'react'
 import Modal from '../../components/Modal'
 import ConfirmDialog from '../../components/ConfirmDialog'
 import { rolService, permisoService } from '../../api/seguridad'
@@ -12,7 +7,6 @@ import { useToastStore } from '../../store/toastStore'
 import { validateRequired } from '../../utils/validators'
 import type { Rol, Permiso } from '../../types'
 
-// Iconos SVG Solid
 const EditIcon = () => (
  <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
  <path d="M17.414 2.586a2 2 0 00-2.828 0L7 10.172V13h2.828l7.586-7.586a2 2 0 000-2.828z" />
@@ -67,6 +61,116 @@ const DocumentIcon = () => (
  <path fillRule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" clipRule="evenodd" />
  </svg>
 )
+
+const FolderIcon = () => (
+ <svg className="w-4 h-4 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+ <path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" />
+ </svg>
+)
+
+interface PermisosSelectorProps {
+ permisos: Permiso[]
+ selected: string[]
+ onChange: (selected: string[]) => void
+}
+
+const PermisosSelector = ({ permisos, selected, onChange }: PermisosSelectorProps) => {
+ const grupos = useMemo(() => permisos.filter(p => !p.idpadre && p.hijos && p.hijos.length > 0), [permisos])
+ const sueltos = useMemo(() => permisos.filter(p => !p.idpadre && (!p.hijos || p.hijos.length === 0)), [permisos])
+
+ const togglePermiso = (id: string) => {
+  if (selected.includes(id)) {
+   onChange(selected.filter(s => s !== id))
+  } else {
+   onChange([...selected, id])
+  }
+ }
+
+ const toggleGrupo = (grupo: Permiso) => {
+  const hijosIds = (grupo.hijos || []).map(h => h.idpermiso)
+  const allSelected = hijosIds.every(id => selected.includes(id))
+  if (allSelected) {
+   onChange(selected.filter(s => !hijosIds.includes(s)))
+  } else {
+   const newSelected = [...selected]
+   hijosIds.forEach(id => {
+    if (!newSelected.includes(id)) newSelected.push(id)
+   })
+   onChange(newSelected)
+  }
+ }
+
+ const getGrupoEstado = (grupo: Permiso) => {
+  const hijosIds = (grupo.hijos || []).map(h => h.idpermiso)
+  if (hijosIds.length === 0) return 'none'
+  const count = hijosIds.filter(id => selected.includes(id)).length
+  if (count === 0) return 'none'
+  if (count === hijosIds.length) return 'all'
+  return 'some'
+ }
+
+ return (
+  <div className="space-y-3 max-h-80 overflow-y-auto border-2 border-gray-200 rounded-lg p-4">
+   {grupos.map(grupo => {
+    const estado = getGrupoEstado(grupo)
+    return (
+     <div key={grupo.idpermiso} className="border border-gray-100 rounded-lg overflow-hidden">
+      <label className="flex items-center gap-3 cursor-pointer p-3 bg-gray-50 hover:bg-gray-100 transition-colors">
+       <input
+        type="checkbox"
+        checked={estado === 'all'}
+        ref={el => { if (el) el.indeterminate = estado === 'some' }}
+        onChange={() => toggleGrupo(grupo)}
+        className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+       />
+       <FolderIcon />
+       <div className="flex-1">
+        <span className="text-sm font-semibold text-gray-800">{grupo.nombre}</span>
+        <span className="block text-xs text-gray-400">{grupo.codigo}</span>
+       </div>
+       <span className="text-xs text-gray-400">
+        {(grupo.hijos || []).filter(h => selected.includes(h.idpermiso)).length}/{(grupo.hijos || []).length}
+       </span>
+      </label>
+      <div className="grid grid-cols-2 gap-1 p-2 pl-8">
+       {(grupo.hijos || []).map(hijo => (
+        <label key={hijo.idpermiso} className="flex items-center gap-2 cursor-pointer p-1.5 hover:bg-gray-50 rounded transition-colors">
+         <input
+          type="checkbox"
+          checked={selected.includes(hijo.idpermiso)}
+          onChange={() => togglePermiso(hijo.idpermiso)}
+          className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+         />
+         <div>
+          <span className="text-sm text-gray-700">{hijo.nombre}</span>
+          <span className="block text-xs text-gray-400">{hijo.codigo}</span>
+         </div>
+        </label>
+       ))}
+      </div>
+     </div>
+    )
+   })}
+   {sueltos.map(perm => (
+    <label key={perm.idpermiso} className="flex items-center gap-2 cursor-pointer p-2 hover:bg-gray-50 rounded transition-colors">
+     <input
+      type="checkbox"
+      checked={selected.includes(perm.idpermiso)}
+      onChange={() => togglePermiso(perm.idpermiso)}
+      className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+     />
+     <div>
+      <span className="text-sm font-medium text-gray-700">{perm.nombre}</span>
+      <span className="block text-xs text-gray-400">{perm.codigo}</span>
+     </div>
+    </label>
+   ))}
+   {permisos.length === 0 && (
+    <p className="text-center text-gray-400 text-sm py-4">No hay permisos disponibles</p>
+   )}
+  </div>
+ )
+}
 
 interface RolCardProps {
  rol: Rol
@@ -173,9 +277,9 @@ export default function RolesPage() {
 
  const fetchData = async () => {
  try {
- const [rolRes, permRes] = await Promise.all([rolService.list(), permisoService.list()])
- setRoles(rolRes.data.results ?? [])
- setPermisos(permRes.data.results ?? [])
+  const [rolRes, permRes] = await Promise.all([rolService.list(), permisoService.list()])
+  setRoles(rolRes.data.results ?? [])
+  setPermisos(permRes.data.results ?? [])
  } catch { addToast('error', 'Error al cargar datos') } finally { setLoading(false) }
  }
 
@@ -189,17 +293,27 @@ export default function RolesPage() {
  setModalOpen(true)
  }
 
- const handleOpenEdit = (item: Rol) => {
+ const handleOpenEdit = async (item: Rol) => {
  setEditing(item)
  setForm({ nombre: item.nombre, descripcion: item.descripcion || '' })
- setSelectedPermisos(item.permisos?.map((p) => p.idpermiso) || [])
+ try {
+  const { data } = await rolService.get(item.idrol)
+  setSelectedPermisos((data.permisos_detalle || data.permisos || []).map((p: Permiso) => p.idpermiso))
+ } catch {
+  setSelectedPermisos(item.permisos?.map((p) => p.idpermiso) || [])
+ }
  setFieldErrors({})
  setModalOpen(true)
  }
 
- const handleOpenPermisos = (item: Rol) => {
+ const handleOpenPermisos = async (item: Rol) => {
  setEditing(item)
- setSelectedPermisos(item.permisos?.map((p) => p.idpermiso) || [])
+ try {
+  const { data } = await rolService.get(item.idrol)
+  setSelectedPermisos((data.permisos_detalle || data.permisos || []).map((p: Permiso) => p.idpermiso))
+ } catch {
+  setSelectedPermisos(item.permisos?.map((p) => p.idpermiso) || [])
+ }
  setPermisosModalOpen(true)
  }
 
@@ -212,11 +326,13 @@ export default function RolesPage() {
 
  const saveFn = async () => {
  if (editing) {
- await rolService.update(editing.idrol, form)
- await rolService.asignarPermisos(editing.idrol, selectedPermisos)
+  await rolService.update(editing.idrol, form)
+  await rolService.asignarPermisos(editing.idrol, selectedPermisos)
  } else {
- const newRol = await rolService.create(form)
- if (selectedPermisos.length > 0) await rolService.asignarPermisos(newRol.data.idrol, selectedPermisos)
+  const newRol = await rolService.create(form)
+  if (selectedPermisos.length > 0) {
+   await rolService.asignarPermisos(newRol.data.idrol, selectedPermisos)
+  }
  }
  }
 
@@ -387,19 +503,13 @@ export default function RolesPage() {
  <div>
  <label className="flex items-center gap-2 text-sm font-medium text-gray-700 mb-2">
  <ShieldIcon />
- Permisos
+ Permisos ({selectedPermisos.length} seleccionados)
  </label>
- <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto border-2 border-gray-200 rounded-lg p-4">
- {(permisos ?? []).map((perm) => (
- <label key={perm.idpermiso} className="flex items-center gap-2 cursor-pointer p-2 hover:bg-gray-50 transition-colors">
- <input type="checkbox" checked={selectedPermisos.includes(perm.idpermiso)} onChange={(e) => { if (e.target.checked) setSelectedPermisos([...selectedPermisos, perm.idpermiso]); else setSelectedPermisos(selectedPermisos.filter((id) => id !== perm.idpermiso)) }} className="rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
- <div>
- <span className="text-sm font-medium text-gray-700">{perm.nombre}</span>
- <span className="block text-xs text-gray-400">{perm.codigo}</span>
- </div>
- </label>
- ))}
- </div>
+ <PermisosSelector
+  permisos={permisos}
+  selected={selectedPermisos}
+  onChange={setSelectedPermisos}
+ />
  </div>
 
  <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
@@ -456,22 +566,16 @@ export default function RolesPage() {
  </div>
  <div>
  <h3 className="text-white font-semibold text-lg">{editing?.nombre || 'Permisos'}</h3>
- <p className="text-blue-100 text-sm">Gestiona los permisos del rol</p>
+ <p className="text-blue-100 text-sm">{selectedPermisos.length} permisos seleccionados</p>
  </div>
  </div>
  </div>
 
- <div className="grid grid-cols-2 gap-2 max-h-64 overflow-y-auto border-2 border-gray-200 rounded-lg p-4">
- {(permisos ?? []).map((perm) => (
- <label key={perm.idpermiso} className="flex items-center gap-2 cursor-pointer p-2 hover:bg-gray-50 transition-colors">
- <input type="checkbox" checked={selectedPermisos.includes(perm.idpermiso)} onChange={(e) => { if (e.target.checked) setSelectedPermisos([...selectedPermisos, perm.idpermiso]); else setSelectedPermisos(selectedPermisos.filter((id) => id !== perm.idpermiso)) }} className="rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
- <div>
- <span className="text-sm font-medium text-gray-700">{perm.nombre}</span>
- <span className="block text-xs text-gray-400">{perm.codigo}</span>
- </div>
- </label>
- ))}
- </div>
+ <PermisosSelector
+  permisos={permisos}
+  selected={selectedPermisos}
+  onChange={setSelectedPermisos}
+ />
 
  <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
  <button

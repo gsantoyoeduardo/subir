@@ -63,9 +63,15 @@ class RolDetalleSerializer(serializers.ModelSerializer):
 
 
 class PermisoSerializer(serializers.ModelSerializer):
+    hijos = serializers.SerializerMethodField()
+
     class Meta:
         model = Permiso
         fields = '__all__'
+
+    def get_hijos(self, obj):
+        hijos = Permiso.objects.filter(idpadre=obj, estado=True).order_by('nombre')
+        return PermisoSerializer(hijos, many=True).data
 
 
 class UsuarioRolSerializer(serializers.ModelSerializer):
